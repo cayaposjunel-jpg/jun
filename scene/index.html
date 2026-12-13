@@ -1,0 +1,868 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Tommy and the baby dragon</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="gl"></canvas><canvas id="acc"></canvas>
+<script>
+"use strict";
+// ============================================================================
+//  Tommy and the baby dragon - a 15 s, 9:16, deterministic WebGL2 cartoon.
+//  No libraries. window.renderFrame(frame, subsamples) draws one frame,
+//  window.frameJPEG() returns it. Everything is a pure function of time.
+// ============================================================================
+const Q = new URLSearchParams(location.search);
+const W = parseInt(Q.get('w') || '1080'), H = parseInt(Q.get('h') || '1920');
+const FPS = 30, DUR = 15, NF = FPS * DUR;
+const cv = document.getElementById('gl'); cv.width = W; cv.height = H;
+const acc = document.getElementById('acc'); acc.width = W; acc.height = H;
+const actx = acc.getContext('2d');
+const gl = cv.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true, alpha: false });
+if (!gl) throw new Error('WebGL2 not available');
+
+// ---------------------------------------------------------------- utilities
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const easeIO = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const easeIn = t => clamp(t) * clamp(t);
+const hs = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const v3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const nearestAngle = (a, target) => target + Math.round((a - target) / (2 * Math.PI)) * 2 * Math.PI;
+
+const M = {
+  ident() { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
+  T(x, y, z) { const m = M.ident(); m[12] = x; m[13] = y; m[14] = z; return m; },
+  S(x, y, z) { const m = M.ident(); m[0] = x; m[5] = y; m[10] = z; return m; },
+  RX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+  RY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+  RZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  persp(fovy, asp, n, f) { const t = 1 / Math.tan(fovy / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); },
+  look(e, c, up) {
+    let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; let l = Math.hypot(...z); z = z.map(v => v / l);
+    let x = [up[1] * z[2] - up[2] * z[1], up[2] * z[0] - up[0] * z[2], up[0] * z[1] - up[1] * z[0]]; l = Math.hypot(...x); x = x.map(v => v / l);
+    const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    const m = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0,
+      -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]);
+    return { m, x, y, z };
+  }
+};
+// translate * RotY * RotX * RotZ * scale
+function xf(p, r, s) {
+  p = p || [0, 0, 0]; r = r || [0, 0, 0]; s = s === undefined ? [1, 1, 1] : (typeof s === 'number' ? [s, s, s] : s);
+  let m = M.T(p[0], p[1], p[2]);
+  if (r[1]) m = M.mul(m, M.RY(r[1]));
+  if (r[0]) m = M.mul(m, M.RX(r[0]));
+  if (r[2]) m = M.mul(m, M.RZ(r[2]));
+  if (s[0] !== 1 || s[1] !== 1 || s[2] !== 1) m = M.mul(m, M.S(s[0], s[1], s[2]));
+  return m;
+}
+const pos = m => [m[12], m[13], m[14]];
+const xfp = (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
+
+// ---------------------------------------------------------------- GL setup
+function compile(vs, fs) {
+  const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src); return s; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const VS = `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor;
+uniform mat4 uVP, uM; uniform mat3 uN; uniform float uOutline; uniform vec2 uRes;
+out vec3 vN; out vec3 vW; out vec3 vL;
+void main(){
+  vec4 wp = uM*vec4(aPos,1.0);
+  vW = wp.xyz; vN = normalize(uN*aNor); vL = aPos;
+  vec4 cp = uVP*wp;
+  if(uOutline>0.0){
+    vec3 dw = normalize(uN*normalize(aPos+aNor*0.001));
+    vec4 d = uVP*vec4(dw,0.0);
+    vec2 dp = normalize(d.xy*(uRes*0.5)+vec2(1e-5));
+    cp.xy += dp*uOutline/(uRes*0.5)*cp.w;
+  }
+  gl_Position = cp;
+}`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vN; in vec3 vW; in vec3 vL;
+uniform vec3 uColor, uLight, uCam, uFog; uniform float uSpec, uEmis, uAlpha, uTwo; uniform int uMode;
+out vec4 o;
+void main(){
+  if(uMode==5){ o=vec4(uColor,1.0); return; }
+  if(uMode==4){ float r=length(vL.xz)*2.0; o=vec4(uColor,(1.0-smoothstep(0.35,1.0,r))*uAlpha); return; }
+  if(uMode==3){ o=vec4(uColor,uAlpha); return; }
+  if(uMode==2){ o=vec4(uColor*uAlpha,1.0); return; }
+  vec3 V=normalize(uCam-vW); vec3 n=normalize(vN);
+  if(uTwo>0.5 && !gl_FrontFacing) n=-n;
+  vec3 col=uColor;
+  if(uMode==1){ float st=step(0.5,fract(vW.z*0.16)); col*=mix(0.9,1.07,st); col*=1.0+0.035*sin(vW.x*1.3)*sin(vW.z*1.1); }
+  float ndl=dot(n,uLight);
+  float lit=smoothstep(-0.05,0.12,ndl)*0.55+smoothstep(0.42,0.58,ndl)*0.45;
+  vec3 hemi=mix(vec3(0.60,0.56,0.80),vec3(0.96,0.96,1.0),n.y*0.5+0.5);
+  vec3 c=col*(hemi*0.64+vec3(1.0,0.95,0.82)*lit*0.52);
+  vec3 H=normalize(uLight+V); float sp=pow(max(dot(n,H),0.0),48.0); sp=smoothstep(0.45,0.55,sp)*uSpec; c+=vec3(1.0,0.98,0.9)*sp;
+  float rim=pow(1.0-max(dot(n,V),0.0),3.0); c+=vec3(0.5,0.65,1.0)*rim*0.16;
+  c+=col*uEmis;
+  float d=length(uCam-vW); c=mix(c,uFog,1.0-exp(-d*0.011));
+  o=vec4(c,uAlpha);
+}`;
+const SKY_VS = `#version 300 es
+out vec2 vUV;
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUV=p*2.0-1.0; gl_Position=vec4(vUV,0.9999,1.0); }`;
+const SKY_FS = `#version 300 es
+precision highp float; in vec2 vUV; out vec4 o;
+uniform vec3 uR,uU,uF,uSun; uniform float uTan,uAsp,uT;
+void main(){
+  vec3 rd=normalize(uF+uR*vUV.x*uTan*uAsp+uU*vUV.y*uTan); float h=rd.y;
+  vec3 zen=vec3(0.16,0.45,0.93), hor=vec3(0.76,0.91,1.0);
+  vec3 c=mix(hor,zen,pow(clamp(h,0.0,1.0),0.5)); if(h<0.0) c=hor;
+  float s=max(dot(rd,uSun),0.0); c+=vec3(1.0,0.9,0.6)*(pow(s,500.0)*2.0+pow(s,10.0)*0.22);
+  if(h>0.02){ vec2 p=rd.xz/(h+0.25)*1.7+vec2(uT*0.03,0.0);
+    float n=sin(p.x*2.1+sin(p.y*1.7))*0.5+sin(p.x*4.3-p.y*3.1+1.3)*0.25+sin(p.y*5.7+p.x*2.2)*0.125;
+    float cl=smoothstep(0.12,0.5,n); c=mix(c,vec3(1.0),cl*0.9*smoothstep(0.02,0.22,h)); }
+  o=vec4(c,1.0);
+}`;
+const PM = compile(VS, FS), PS = compile(SKY_VS, SKY_FS);
+const U = {}; ['uVP', 'uM', 'uN', 'uOutline', 'uRes', 'uColor', 'uLight', 'uCam', 'uFog', 'uSpec', 'uEmis', 'uAlpha', 'uTwo', 'uMode'].forEach(n => U[n] = gl.getUniformLocation(PM, n));
+const US = {}; ['uR', 'uU', 'uF', 'uSun', 'uTan', 'uAsp', 'uT'].forEach(n => US[n] = gl.getUniformLocation(PS, n));
+const emptyVAO = gl.createVertexArray();
+
+// ---------------------------------------------------------------- meshes
+function mkMesh(P, N, I) {
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const d = new Float32Array(P.length * 2); for (let i = 0; i < P.length / 3; i++) { d.set(P.slice(i * 3, i * 3 + 3), i * 6); d.set(N.slice(i * 3, i * 3 + 3), i * 6 + 3); }
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
+  return { vao, n: I.length };
+}
+function sphereMesh(seg, rings, thMax) {
+  const P = [], N = [], I = [];
+  for (let r = 0; r <= rings; r++) { const th = thMax * r / rings, y = Math.cos(th), rad = Math.sin(th);
+    for (let s = 0; s <= seg; s++) { const ph = 2 * Math.PI * s / seg, x = rad * Math.cos(ph), z = rad * Math.sin(ph); P.push(x, y, z); N.push(x, y, z); } }
+  for (let r = 0; r < rings; r++) for (let s = 0; s < seg; s++) { const a = r * (seg + 1) + s, b = a + seg + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
+  return mkMesh(P, N, I);
+}
+function cylMesh(seg, rt, rb) {
+  const P = [], N = [], I = [], ny = (rb - rt);
+  for (let s = 0; s <= seg; s++) { const ph = 2 * Math.PI * s / seg, c = Math.cos(ph), sn = Math.sin(ph), l = Math.hypot(1, ny);
+    P.push(rt * c, .5, rt * sn); N.push(c / l, ny / l, sn / l); }
+  for (let s = 0; s <= seg; s++) { const ph = 2 * Math.PI * s / seg, c = Math.cos(ph), sn = Math.sin(ph), l = Math.hypot(1, ny);
+    P.push(rb * c, -.5, rb * sn); N.push(c / l, ny / l, sn / l); }
+  for (let s = 0; s < seg; s++) { const a = s, a1 = s + 1, b = seg + 1 + s, b1 = seg + 2 + s; I.push(a, a1, b, a1, b1, b); }
+  let base = P.length / 3; P.push(0, .5, 0); N.push(0, 1, 0); for (let s = 0; s <= seg; s++) { const ph = 2 * Math.PI * s / seg; P.push(rt * Math.cos(ph), .5, rt * Math.sin(ph)); N.push(0, 1, 0); }
+  for (let s = 0; s < seg; s++) I.push(base, base + 2 + s, base + 1 + s);
+  base = P.length / 3; P.push(0, -.5, 0); N.push(0, -1, 0); for (let s = 0; s <= seg; s++) { const ph = 2 * Math.PI * s / seg; P.push(rb * Math.cos(ph), -.5, rb * Math.sin(ph)); N.push(0, -1, 0); }
+  for (let s = 0; s < seg; s++) I.push(base, base + 1 + s, base + 2 + s);
+  return mkMesh(P, N, I);
+}
+function boxMesh() {
+  const P = [], N = [], I = [];
+  const faces = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]]];
+  for (const [n, u, v] of faces) { const b = P.length / 3;
+    const c = (su, sv) => [n[0] / 2 + su * u[0] / 2 + sv * v[0] / 2, n[1] / 2 + su * u[1] / 2 + sv * v[1] / 2, n[2] / 2 + su * u[2] / 2 + sv * v[2] / 2];
+    for (const q of [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)]) { P.push(...q); N.push(...n); }
+    I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  return mkMesh(P, N, I);
+}
+function torusMesh(R, r, seg, tube) {
+  const P = [], N = [], I = [];
+  for (let i = 0; i <= seg; i++) { const f = 2 * Math.PI * i / seg; for (let j = 0; j <= tube; j++) { const t = 2 * Math.PI * j / tube;
+    P.push((R + r * Math.cos(t)) * Math.cos(f), r * Math.sin(t), (R + r * Math.cos(t)) * Math.sin(f)); N.push(Math.cos(t) * Math.cos(f), Math.sin(t), Math.cos(t) * Math.sin(f)); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < tube; j++) { const a = i * (tube + 1) + j, b = a + tube + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+  return mkMesh(P, N, I);
+}
+function quadMesh() { return mkMesh([-.5, 0, -.5, .5, 0, -.5, .5, 0, .5, -.5, 0, .5], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 2, 1, 0, 3, 2]); }
+function fanMesh(poly, c) {
+  const P = [c[0], c[1], 0], N = [0, 0, 1], I = [];
+  poly.forEach(p => { P.push(p[0], p[1], 0); N.push(0, 0, 1); });
+  for (let i = 0; i < poly.length; i++) I.push(0, 1 + i, 1 + (i + 1) % poly.length);
+  return mkMesh(P, N, I);
+}
+const SP = sphereMesh(24, 16, Math.PI), HS = sphereMesh(24, 10, Math.PI / 2), CY = cylMesh(24, 1, 1), CN = cylMesh(16, 0, 1), BX = boxMesh(), TR = torusMesh(1, 0.06, 40, 8), TRH = torusMesh(1, .26, 20, 8), QD = quadMesh();
+const PRISM = cylMesh(3, 1, 1);
+const STAR = fanMesh([[0, 1], [-.22, .22], [-1, 0], [-.22, -.22], [0, -1], [.22, -.22], [1, 0], [.22, .22]], [0, 0]);
+const WING = fanMesh([[0, .05], [.22, -.3], [.62, -.18], [1.05, -.46], [1.12, -.10], [1.62, -.10], [1.30, .22], [1.55, .62], [.85, .42], [.45, .30]], [.55, .05]);
+
+// ---------------------------------------------------------------- draw helper
+const LIGHT = (() => { const l = [0.45, 0.85, 0.4], n = Math.hypot(...l); return l.map(v => v / n); })();
+const OUTLINE = [0.12, 0.07, 0.14], FOG = [0.76, 0.91, 1.0];
+let blendState = -1, CAM = null;
+function setBlend(k) {
+  if (k === blendState) return; blendState = k;
+  if (k === 0) { gl.disable(gl.BLEND); gl.depthMask(true); }
+  else { gl.enable(gl.BLEND); gl.depthMask(false); if (k === 1) gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE); }
+}
+function setModel(m) {
+  gl.uniformMatrix4fv(U.uM, false, m);
+  const a = (r, c) => m[c * 4 + r];
+  const C = [a(1, 1) * a(2, 2) - a(1, 2) * a(2, 1), -(a(1, 0) * a(2, 2) - a(1, 2) * a(2, 0)), a(1, 0) * a(2, 1) - a(1, 1) * a(2, 0),
+    -(a(0, 1) * a(2, 2) - a(0, 2) * a(2, 1)), a(0, 0) * a(2, 2) - a(0, 2) * a(2, 0), -(a(0, 0) * a(2, 1) - a(0, 1) * a(2, 0)),
+    a(0, 1) * a(1, 2) - a(0, 2) * a(1, 1), -(a(0, 0) * a(1, 2) - a(0, 2) * a(1, 0)), a(0, 0) * a(1, 1) - a(0, 1) * a(1, 0)];
+  // C[i*3+j] = cofactor(i,j); column-major upload: out[j*3+i]
+  const out = new Float32Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) out[j * 3 + i] = C[i * 3 + j];
+  gl.uniformMatrix3fv(U.uN, false, out);
+}
+function draw(mesh, m, col, o) {
+  o = o || {};
+  gl.bindVertexArray(mesh.vao); setBlend(o.blend || 0); setModel(m);
+  if (o.ol) {
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
+    gl.uniform1i(U.uMode, 5); gl.uniform1f(U.uOutline, o.ol * H / 1920); gl.uniform3fv(U.uColor, OUTLINE);
+    gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0); gl.uniform1f(U.uOutline, 0);
+  }
+  if (o.two) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
+  gl.uniform1i(U.uMode, o.mode || 0); gl.uniform3fv(U.uColor, col); gl.uniform1f(U.uSpec, o.spec || 0); gl.uniform1f(U.uEmis, o.emis || 0);
+  gl.uniform1f(U.uAlpha, o.alpha === undefined ? 1 : o.alpha); gl.uniform1f(U.uTwo, o.two ? 1 : 0);
+  gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_SHORT, 0);
+}
+// part: draw mesh with local TRS relative to a parent matrix
+const part = (mesh, parent, p, r, s, col, o) => draw(mesh, M.mul(parent, xf(p, r, s)), col, o);
+
+// ---------------------------------------------------------------- palette
+const C = {
+  skin: [1, .78, .62], shirt: [1, .82, .12], shorts: [.2, .42, .88], shoe: [.88, .14, .14], sole: [.96, .96, .96],
+  cap: [.92, .1, .1], capD: [.68, .05, .08], hair: [.42, .25, .12], white: [1, 1, 1], black: [.07, .05, .08], pink: [1, .55, .62],
+  mouth: [.55, .08, .13], tongue: [.96, .42, .52], gold: [1, .78, .1], goldD: [.86, .58, .05],
+  dragon: [.2, .76, .34], dragonL: [.46, .88, .46], belly: [.98, .9, .5], spike: [.98, .55, .12], horn: [.98, .93, .78], iris: [.98, .72, .08],
+  mem: [.98, .5, .22], memD: [.55, .2, .12], dress: [.96, .5, .66], leaf: [.16, .55, .22]
+};
+
+// ---------------------------------------------------------------- timeline constants
+const TS = .75; // Tommy's size relative to his modelled 1.8 m
+const PILE = [0, -1.6], BUSH = [-2.4, -1.9], AP = [-0.75, 0.4], END = [-0.95, -6.1], MOMP = [0, 0.15, -7.0];
+const HOV = [0, 5.0, -1.6], HOVER2 = [0.0, 1.6, -1.9];
+const T_LIFT = 3.2, T_BURP = 6.95, T_REL = 7.0, T_LAND = 8.0, T_JUMP = 9.3, T_RUN = 9.55, T_STOP = 12.0, T_DOOR = 11.85;
+const T_SUCK0 = 12.35, T_SUCK1 = 13.1, T_BURP2 = 13.4, T_COIN = 13.95, T_SPIN = 13.95, T_CAPFLY = 12.5, T_CAPON = 14.4;
+const RUN_YAW = Math.atan2(END[0] - PILE[0], END[1] - PILE[1]);
+const TOMMY_G = 2 * (HOV[1] - 1.62 * TS) / Math.pow(T_LAND - T_REL, 2);
+
+function voiceEnv(t) {
+  const V = window.VOICE;
+  if (V && V.env && V.env.length) { const x = (t - V.start) * FPS; if (x < 0 || x > V.env.length - 1) return 0; const i = Math.floor(x); return lerp(V.env[i], V.env[Math.min(V.env.length - 1, i + 1)], x - i); }
+  const tt = t - 9.25; const words = [[0, .72], [.76, .8], [.96, 1.12], [1.16, 1.36], [1.44, 2.08]];
+  for (const w of words) if (tt >= w[0] && tt <= w[1]) return 0.55 + 0.45 * Math.sin((tt - w[0]) * 40);
+  return 0;
+}
+
+// ---------------------------------------------------------------- Tommy state
+function tommyRootM(p, yaw, spin, pivot) {
+  let m = M.mul(M.T(p[0], p[1], p[2]), M.RY(yaw));
+  if (spin) m = M.mul(M.mul(M.mul(m, M.T(0, pivot, 0)), M.RX(spin)), M.T(0, -pivot, 0));
+  return m;
+}
+const newT = () => ({ yaw: 0, spin: 0, pivot: .45, sq: [1, 1, 1], lean: 0, legs: [[0, 0], [0, 0]], arms: [{ fw: 0, out: .12, el: 0 }, { fw: 0, out: .12, el: 0 }], head: [0, 0, 0], p: [0, 0, 0], chest: 1 });
+function tommyEarly(t) {
+  const S = newT(); S.yaw = 0.62;
+  if (t < 1.35) {
+    const u = t / 1.35, e = easeOut(u);
+    S.p = [lerp(BUSH[0], AP[0], e), 0.95 * Math.sin(Math.PI * u), lerp(BUSH[1], AP[1], e)];
+    S.spin = 4 * Math.PI * easeIO(u); S.legs = [[-1.2, 1.8], [-1.2, 1.8]];
+    S.arms = [{ fw: 1.0, out: .25, el: 1.7 }, { fw: 1.0, out: .25, el: 1.7 }]; S.lean = 0.3;
+  } else {
+    S.p = [AP[0], 0, AP[1]];
+    const tau = t - 1.35, g = Math.exp(-tau * 7) * Math.cos(tau * 22);
+    S.sq = [1 + .35 * g, 1 - .35 * g, 1 + .35 * g];
+    const cr = 1 - sstep(1.35, 1.9, t), up = sstep(2.2, 3.0, t), dz = 1 - sstep(2.0, 2.4, t);
+    S.legs = [[-.7 * cr + .05 * Math.sin(t * 9), .9 * cr], [-.7 * cr - .05 * Math.sin(t * 9), .9 * cr]];
+    S.lean = .25 * cr + .14 * Math.sin(t * 6) * dz - .12 * up;
+    S.yaw = lerp(0.62 + .35 * Math.sin(t * 5) * dz, 0.4, up);
+    const a = { fw: lerp(1.0, 3.0, up), out: lerp(.25, .12, up), el: lerp(1.7, .05, up) };
+    S.arms = [a, a];
+  }
+  S.M = tommyRootM(S.p, S.yaw, S.spin, S.pivot); return S;
+}
+function tommyState(t) {
+  if (t <= T_LIFT) return tommyEarly(t);
+  const S = newT();
+  if (t < T_REL) { // carried by the dragon
+    const D = dragonState(Math.min(t, T_BURP - 0.05));
+    S.p = [D.p[0], Math.max(0, D.p[1] - 1.62 * TS), D.p[2]]; S.yaw = D.yaw;
+    const w = t * 7;
+    S.legs = [[-.5 + .7 * Math.sin(w), .6 + .4 * Math.sin(w + 1)], [-.5 + .7 * Math.sin(w + 2.4), .6 + .4 * Math.sin(w + 3.4)]];
+    S.arms = [{ fw: 3.0, out: .1, el: 0.05 }, { fw: 3.0, out: .1, el: 0.05 }];
+    S.lean = .12 * Math.sin(w * .6); S.head = [0, 0, 0.1 * Math.sin(w * 1.7)];
+    S.M = tommyRootM(S.p, S.yaw, 0, .6); return S;
+  }
+  if (t < T_LAND) { // fall
+    const tau = t - T_REL, TL = T_LAND - T_REL, u = tau / TL;
+    S.p = [HOV[0] * 1, Math.max(0, (HOV[1] - 1.62 * TS) - 0.5 * TOMMY_G * tau * tau), HOV[2]];
+    S.spin = 2 * Math.PI * sstep(0, 1, u) * 1.0; S.pivot = .45;
+    const w = t * 26;
+    S.legs = [[-.8 + .7 * Math.sin(w), .8], [-.8 + .7 * Math.sin(w + 2), .8]];
+    S.arms = [{ fw: 2.5 + .6 * Math.sin(w), out: .8, el: .4 }, { fw: 2.5 + .6 * Math.sin(w + 1.7), out: .8, el: .4 }];
+    // blend into the sit pose in the last moments
+    const k = sstep(0.85, 1.0, u);
+    S.legs = S.legs.map((l, i) => [lerp(l[0], -1.5, k), lerp(l[1], .15, k)]);
+    S.M = tommyRootM(S.p, S.yaw, S.spin, S.pivot); return S;
+  }
+  if (t < T_JUMP) { // sitting in the gold, jaw on the floor
+    const tau = t - T_LAND, g = Math.exp(-tau * 6) * Math.cos(tau * 20);
+    S.p = [PILE[0], 0.1 + 0.14 * Math.max(0, Math.exp(-tau * 5) * Math.sin(tau * 14)), PILE[1]];
+    S.sq = [1 + .3 * g, 1 - .3 * g, 1 + .3 * g];
+    S.legs = [[-1.5 + .03 * Math.sin(t * 31), .15], [-1.5 - .03 * Math.sin(t * 29), .15]];
+    S.arms = [{ fw: -.55, out: .55, el: .1 }, { fw: -.55, out: .55, el: .1 }];
+    S.lean = -.12; S.head = [0, 0, 0.05 * Math.sin(t * 40)]; S.yaw = 0.0;
+    S.M = tommyRootM(S.p, S.yaw, 0, .6); return S;
+  }
+  if (t < T_RUN) { // jump up and turn
+    const u = (t - T_JUMP) / (T_RUN - T_JUMP);
+    S.p = [PILE[0], lerp(0.1, 0, u) + 1.0 * Math.sin(Math.PI * u), PILE[1]];
+    S.yaw = lerp(0, RUN_YAW, easeOut(u));
+    S.legs = [[-.8, 1.4], [-.8, 1.4]]; S.arms = [{ fw: 2.6, out: .6, el: .3 }, { fw: 2.6, out: .6, el: .3 }];
+    S.lean = .1; S.M = tommyRootM(S.p, S.yaw, 0, .6); return S;
+  }
+  if (t < T_STOP) { // sprint to the house
+    const u = (t - T_RUN) / (T_STOP - T_RUN), s = 1 - Math.pow(1 - u, 2.2);
+    const ph = t * Math.PI * 2 * 3.6, bob = 0.07 * Math.abs(Math.sin(ph));
+    S.p = [lerp(PILE[0], END[0], s), bob, lerp(PILE[1], END[1], s)]; S.yaw = RUN_YAW;
+    const kn = a => .35 + .75 * Math.max(0, Math.sin(a + 1.2));
+    S.legs = [[.9 * Math.sin(ph), kn(ph)], [.9 * Math.sin(ph + Math.PI), kn(ph + Math.PI)]];
+    S.arms = [{ fw: .9 * Math.sin(ph + Math.PI), out: .1, el: 1.5 }, { fw: .9 * Math.sin(ph), out: .1, el: 1.5 }];
+    S.lean = .38 - .9 * sstep(.8, 1, u); S.M = tommyRootM(S.p, S.yaw, 0, .6); return S;
+  }
+  // arrived: skid, then pant at the door
+  const tau = t - T_STOP;
+  S.p = [END[0], 0.18 * Math.max(0, Math.sin(clamp(tau / 0.3) * Math.PI)) , END[1]]; S.yaw = RUN_YAW;
+  const sk = Math.exp(-tau * 5);
+  S.legs = [[.5 * sk, .3 * sk], [-.4 * sk, .2 * sk]];
+  S.arms = [{ fw: .6 * sk + 0.1, out: .5 * sk + .1, el: .3 }, { fw: .6 * sk + 0.1, out: .5 * sk + .1, el: .3 }];
+  S.lean = -.4 * sk + .08 * Math.sin(t * 14); S.chest = 1 + .05 * Math.sin(t * 14);
+  // look back at the dragon once the cap is gone
+  const look = sstep(12.6, 13.1, t) * (1 - sstep(13.9, 14.3, t));
+  let hy = (Math.atan2(HOVER2[0] - END[0], HOVER2[2] - END[1]) - RUN_YAW); hy = Math.atan2(Math.sin(hy), Math.cos(hy));
+  S.head = [0, clamp(hy, -2.0, 2.0) * look, 0];
+  // coin lands on the head: squash
+  const hit = Math.exp(-(t - T_COIN) * 9) * (t > T_COIN ? 1 : 0);
+  S.sq = [1 + .12 * hit * Math.cos((t - T_COIN) * 30), 1 - .12 * hit * Math.cos((t - T_COIN) * 30), 1 + .12 * hit];
+  S.M = tommyRootM(S.p, S.yaw, 0, .6); return S;
+}
+function tommyFace(t) {
+  const F = { eo: 1, pu: 1, mo: .1, mw: 1, bY: 0, tilt: 0, lx: 0, ly: 0, ck: 1, sm: .3 };
+  if (t < 1.35) { F.eo = 1.35; F.pu = .7; F.mo = .95; F.mw = .9; F.bY = .04; F.tilt = .4; }
+  else if (t < 2.2) { const k = sstep(1.35, 1.6, t); F.eo = lerp(1.4, 1, k); F.pu = .6 + .4 * k; F.mo = lerp(.5, .2, k); F.lx = .8 * Math.sin(t * 9); F.ly = .6 * Math.cos(t * 7); F.tilt = .2; F.sm = 0; }
+  else if (t < 3.3) { F.eo = 1.3; F.pu = .85; F.mo = .55 + .3 * Math.sin(t * 14); F.mw = 1.1; F.bY = .05; F.tilt = .3; F.ly = .7; }
+  else if (t < 7.0) { F.eo = 1.45; F.pu = .75; F.mo = .75 + .25 * Math.sin(t * 28); F.mw = 1.1; F.bY = .06; F.tilt = .45; F.ck = 1 + .35 * Math.sin(t * 70); F.ly = .5; F.lx = .5 * Math.sin(t * 3); }
+  else if (t < 8.0) { F.eo = 1.6; F.pu = .6; F.mo = 1; F.bY = .08; F.tilt = .5; F.ck = 1.2; }
+  else if (t < 9.25) { const k = sstep(8.0, 8.15, t); F.eo = lerp(1.6, 1.8, k); F.pu = .55; F.mo = 1.25; F.mw = .85; F.bY = .12; F.tilt = .1; F.sm = 0; F.ly = .2; }
+  else if (t < 11.7) { F.eo = 1.35; F.pu = 1; F.mo = .15 + .85 * voiceEnv(t); F.mw = 1.05; F.bY = .07; F.tilt = .2; F.sm = .6; }
+  else { F.eo = 1.5; F.pu = .8; F.mo = .5; F.bY = .05; F.tilt = .35; }
+  return F;
+}
+
+// ---------------------------------------------------------------- Tommy rig + drawing
+function tommyRig(S) {
+  const body = M.mul(S.M, M.S(S.sq[0] * TS, S.sq[1] * TS, S.sq[2] * TS));
+  const torso = M.mul(M.mul(body, M.T(0, .62, 0)), M.RX(S.lean));
+  const neck = M.mul(torso, M.T(0, .55, 0));
+  const head = M.mul(M.mul(M.mul(neck, M.RY(S.head[1])), M.RX(S.head[0])), M.RZ(S.head[2]));
+  return { body, torso, neck, head };
+}
+function drawCap(m, o) { // origin = centre of the dome's base, faces +z
+  part(HS, m, [0, 0, 0], [0, 0, 0], [.37, .3, .37], C.cap, { ol: 2.2, spec: .3 });
+  part(CY, m, [0, 0, 0], null, [.37, .012, .37], C.capD, {});
+  part(CY, m, [0, .05, .34], [.22, 0, 0], [.27, .028, .21], C.capD, { ol: 2 });
+  part(SP, m, [0, .31, 0], [0, 0, 0], .045, C.white, { ol: 1.5 });
+}
+function drawTommy(S, t, capOn) {
+  const R = tommyRig(S), F = tommyFace(t), ol = 2.4;
+  // legs
+  for (let i = 0; i < 2; i++) {
+    const sd = i === 0 ? -1 : 1, hip = S.legs[i][0], kn = S.legs[i][1];
+    const th = M.mul(M.mul(R.body, M.T(sd * .11, .6, 0)), M.RX(hip));
+    part(CY, th, [0, -.13, 0], null, [.078, .27, .078], C.skin, { ol });
+    const sh = M.mul(M.mul(th, M.T(0, -.26, 0)), M.RX(kn));
+    part(CY, sh, [0, -.13, 0], null, [.07, .27, .07], C.skin, { ol });
+    const ft = M.mul(sh, M.T(0, -.27, 0.0));
+    part(SP, ft, [0, -.02, .05], null, [.1, .065, .15], C.shoe, { ol, spec: .3 });
+    part(SP, ft, [0, -.07, .05], null, [.105, .03, .155], C.sole, {});
+  }
+  part(SP, R.body, [0, .64, 0], null, [.2, .15, .17], C.shorts, { ol });
+  part(SP, R.torso, [0, .27, 0], null, [.22 * S.chest, .27, .17 * S.chest], C.shirt, { ol, spec: .15 });
+  // arms
+  for (let i = 0; i < 2; i++) {
+    const sd = i === 0 ? -1 : 1, a = S.arms[i];
+    const sh = M.mul(M.mul(M.mul(R.torso, M.T(sd * .25, .42, 0)), M.RZ(sd * a.out)), M.RX(-a.fw));
+    part(SP, sh, [0, 0, 0], null, .085, C.shirt, { ol });
+    part(CY, sh, [0, -.1, 0], null, [.058, .2, .058], C.skin, { ol });
+    const el = M.mul(M.mul(sh, M.T(0, -.2, 0)), M.RX(-a.el));
+    part(CY, el, [0, -.095, 0], null, [.052, .19, .052], C.skin, { ol });
+    part(SP, el, [0, -.21, 0], null, .07, C.skin, { ol });
+  }
+  // head
+  const hd = R.head, f = F;
+  part(SP, hd, [0, .3, 0], null, [.34, .32, .33], C.skin, { ol, spec: .2 });
+  part(SP, hd, [0, .33, -.05], null, [.35, .31, .34], C.hair, { ol: 0 });
+  if (!capOn) { for (let k = 0; k < 5; k++) part(CN, hd, [(k - 2) * .1, .63 - Math.abs(k - 2) * .03, .05], [-.2, 0, (k - 2) * -.28], [.07, .16, .07], C.hair, { ol: 1.6 }); }
+  for (const sd of [-1, 1]) {
+    part(SP, hd, [sd * .34, .28, 0], null, [.06, .08, .05], C.skin, { ol });
+    const ex = sd * (.125 + .05 * Math.max(0, f.eo - 1)), ey = .34;
+    part(SP, hd, [ex, ey, .285], null, [.095 * f.eo, .11 * f.eo, .05], C.white, { ol: 1.6 });
+    part(SP, hd, [ex + f.lx * .03, ey + f.ly * .02, .318], null, [.052 * f.pu * Math.min(f.eo, 1.4), .062 * f.pu * Math.min(f.eo, 1.4), .03], C.black, {});
+    part(SP, hd, [ex + .02, ey + .03, .335], null, .016, C.white, {});
+    part(BX, hd, [ex, ey + .12 + .09 * (f.eo - 1) + f.bY, .3], [0, 0, -sd * f.tilt], [.13, .028, .03], C.hair, {});
+    const ck = f.ck + .12 * Math.sin(t * 90 + sd) * (t > 4 && t < 7 ? 1 : 0);
+    part(SP, hd, [sd * .2 * ck, .2, .25], null, [.07 * ck, .05 * ck, .04], C.pink, {});
+  }
+  part(SP, hd, [0, .26, .335], null, .04, C.skin, { ol: 1.2 });
+  const mo = f.mo, mw = f.mw;
+  part(SP, hd, [0, .17 - .025 * mo, .292], null, [.075 * mw, .014 + .085 * mo, .035], C.mouth, { ol: 1.4 });
+  if (mo > .25) { part(SP, hd, [0, .17 - .06 * mo, .295], null, [.045 * mw, .03 * mo, .03], C.tongue, {}); part(BX, hd, [0, .17 + .03 * mo, .3], null, [.08 * mw, .02, .02], C.white, {}); }
+  for (const sd of [-1, 1]) part(SP, hd, [sd * .078 * mw, .17 + .03 * f.sm + .01 * mo, .295], null, .016, C.mouth, {});
+  if (capOn) drawCap(M.mul(M.mul(hd, M.T(0, .36, 0)), M.RX(.05)), {});
+  return { R, F, headM: hd };
+}
+
+// ---------------------------------------------------------------- Dragon state
+function holdLocal(t) { const k = sstep(2.2, 3.0, t); return [0, lerp(.95, 1.62, k) * TS, lerp(.3, .02, k) * TS]; }
+function dragonEarly(t) {
+  const S = tommyEarly(t), D = newD(); const k = sstep(2.2, 3.0, t);
+  D.M = M.mul(M.mul(M.mul(S.M, M.T(...holdLocal(t))), M.RX(lerp(-.5, 0, k))), M.RZ(.35 * Math.sin(t * 22) * (1 - k * .6)));
+  D.p = pos(D.M); D.yaw = S.yaw; return D;
+}
+const newD = () => ({ yaw: 0, pitch: 0, roll: 0, fl: 0, mo: 0, ck: 1, es: 1, bl: 0, hp: 0, bel: 1, hap: 0, armFw: .6, cap: 0, p: [0, 0, 0], tail: 0, sq: 1 });
+function swallowFrac(t) { return sstep(T_SUCK0, T_SUCK1, t); }
+function dragonState(t) {
+  const D = newD();
+  const wing = hz => .35 + 1.0 * Math.sin(t * Math.PI * 2 * hz);
+  if (t <= T_LIFT) { const E = dragonEarly(t); E.fl = wing(5.4); E.mo = .25 + .2 * Math.sin(t * 19); E.es = 1.25; E.tail = t * 14; E.bl = Math.max(0, Math.sin(t * 5) - .9) * 8; return E; }
+  const DS = DSTART;
+  let p, yaw = 0, pitch = 0, roll = 0;
+  D.tail = t * 9;
+  if (t < 6.9) {
+    const u = (t - T_LIFT) / (6.9 - T_LIFT), e = easeIO(u);
+    p = [lerp(DS[0], HOV[0], e) + 1.5 * Math.sin(u * 2 * Math.PI) * (1 - u), lerp(DS[1], HOV[1], Math.pow(sstep(0, 1, u), 1.1)) + .16 * Math.sin(t * 9), lerp(DS[2], HOV[2], e) + 1.1 * Math.sin(u * 2 * Math.PI + 1.2) * (1 - u)];
+    yaw = lerp(.4, 0, e) + .5 * Math.sin(u * 6) * (1 - u); roll = -.25 * Math.cos(u * 2 * Math.PI) * (1 - u);
+    D.fl = wing(4.6); D.mo = .15; D.es = 1.15;
+  } else p = HOV.slice();
+  // hiccups
+  for (const [ht, amp] of [[6.05, .6], [6.5, 1.0]]) { const tau = t - ht; if (tau > 0 && tau < .3) { const a = Math.sin(Math.PI * tau / .3) * amp; p = [p[0], p[1] + .22 * a, p[2]]; pitch -= .45 * a; D.mo = Math.max(D.mo, .5 * a); D.es = 1.4; } }
+  // the big burp
+  if (t >= 6.55 && t < 7.7) {
+    const b = sstep(6.55, 6.93, t) * (1 - sstep(7.25, 7.6, t));
+    D.ck = 1 + .85 * sstep(6.55, 6.93, t) * (1 - sstep(6.96, 7.05, t));
+    D.hp = -1.15 * sstep(6.88, 6.97, t) * (1 - sstep(7.3, 7.65, t)) - .15 * sstep(6.55, 6.88, t) * (1 - sstep(6.9, 6.97, t));
+    D.mo = Math.max(D.mo, sstep(6.94, 7.0, t) * (1 - sstep(7.4, 7.65, t)));
+    D.es = 1.15 + .45 * sstep(6.6, 6.93, t) * (1 - sstep(6.95, 7.2, t));
+    D.bel = 1 + .5 * sstep(6.55, 6.93, t) * (1 - sstep(6.95, 7.4, t));
+    p = [p[0] + .05 * Math.sin(t * 90) * (1 - sstep(6.9, 6.95, t)) * sstep(6.6, 6.9, t), p[1], p[2]];
+  }
+  if (t >= T_BURP) {
+    const u1 = clamp((t - T_BURP) / .65), u2 = clamp((t - 7.6) / 1.2);
+    const rec = [HOV[0] + .45 * easeOut(u1), HOV[1] + 1.2 * easeOut(u1), HOV[2] - .9 * easeOut(u1)];
+    p = v3(rec, HOVER2, easeIO(u2)); p[1] += .25 * Math.sin(t * 8) * (1 - u2);
+    pitch += -2 * Math.PI * easeIO(clamp((t - 6.97) / 1.1));
+    roll = .3 * Math.sin(t * 5) * (1 - u2);
+    D.fl = wing(3.2) + .3 * Math.sin(t * 20) * (1 - u2); D.es = Math.max(D.es, 1.1 + .3 * (1 - u2));
+    yaw = 0;
+    const tp = tommyPosXZ(t);
+    const wy = Math.atan2(tp[0] - HOVER2[0], tp[1] - HOVER2[2]);
+    yaw = lerp(0, wy, sstep(7.7, 8.4, t));
+    if (t >= 8.8) { p = [HOVER2[0] + .12 * Math.sin(t * 3.1), HOVER2[1] + .1 * Math.sin(t * 4.3 + 1), HOVER2[2] + .1 * Math.cos(t * 2.7)]; roll = .05 * Math.sin(t * 2); pitch = 0; D.fl = wing(3.0); }
+    else if (t >= 7.6) { D.fl = wing(3.2); }
+    if (t > 8.0 && t < 9.4) { D.es = 1.25; D.mo = .35; D.hap = 0; }
+    if (t > 9.4) { D.es = 1.2; D.mo = .2 + .1 * Math.sin(t * 6); }
+    if (t > 8.8) { const wy2 = Math.atan2(tp[0] - p[0], tp[1] - p[2]); yaw = wy2; }
+  }
+  // swallowing the pile
+  if (t >= 12.0) {
+    const sw = swallowFrac(t);
+    const inhale = sstep(12.15, 12.4, t) * (1 - sstep(13.15, 13.3, t));
+    D.hp = -.55 * inhale; D.mo = Math.max(D.mo, inhale); D.es = 1.2 + .3 * inhale; D.ck = 1 - .15 * inhale;
+    D.bel = 1 + .9 * sw;
+    // gulp
+    const g = t - 13.15; if (g > 0 && g < .25) { D.sq = 1 + .12 * Math.sin(g / .25 * Math.PI); D.es = 1.7; D.mo = 0; }
+    // burp 2
+    if (t >= T_BURP2 - .35 && t < T_BURP2 + .75) {
+      D.ck = 1 + .8 * sstep(T_BURP2 - .35, T_BURP2 - .02, t) * (1 - sstep(T_BURP2 - .02, T_BURP2 + .05, t));
+      D.hp = -.25 * sstep(T_BURP2 - .35, T_BURP2 - .02, t) * (1 - sstep(T_BURP2 + .45, T_BURP2 + .75, t));
+      D.mo = Math.max(0, sstep(T_BURP2 - .02, T_BURP2 + .03, t) * (1 - sstep(T_BURP2 + .5, T_BURP2 + .75, t)));
+      D.es = 1.45;
+    }
+    D.bel = 1 + .9 * sw * (1 - sstep(T_BURP2, T_BURP2 + .55, t)) + (sw > 0 && t >= T_BURP2 ? 0 : 0);
+    D.bel = Math.max(1, D.bel);
+    const tp = tommyPosXZ(t); const yw = Math.atan2(END[0] - p[0], END[1] - p[2]);
+    yaw = yw; pitch = 0;
+    const r2 = t - T_BURP2;
+    if (r2 > 0) { const off = .7 * (1 - Math.exp(-r2 * 40)) * Math.exp(-r2 * 2.6); p = [p[0] - Math.sin(yaw) * off, p[1] + .1 * off, p[2] - Math.cos(yaw) * off]; pitch -= .45 * off / .7; }
+    // spin to face the camera
+    if (t >= T_SPIN) {
+      const u = clamp((t - T_SPIN) / .55);
+      D.fl = wing(5);
+      const yf = FINAL_YAW;
+      yaw = lerp(yw, yf + 2 * Math.PI, easeIO(u));
+      p = [p[0], p[1] + .38 * Math.sin(Math.PI * u), p[2]];
+      D.hap = sstep(T_CAPON, T_CAPON + .3, t); D.es = lerp(1.3, 1, D.hap); D.mo = Math.max(D.mo, .0);
+      if (t > T_CAPON + .2) { D.mo = .7 * sstep(T_CAPON + .2, T_CAPON + .45, t); D.bl = 0; }
+      if (t > 14.7) p = [p[0], p[1] + .05 * Math.sin((t - 14.7) * 14), p[2]];
+    }
+    if (t < 12.4) { D.es = 1.25; }
+  }
+  // cap handling
+  D.cap = t < T_CAPFLY + .6 ? 0 : (t < 14.2 ? 1 : (t < T_CAPON ? 3 : 2));
+  D.armFw = D.cap === 1 ? 1.1 : (D.cap === 3 ? 2.2 : .6);
+  D.p = p; D.yaw = yaw; D.pitch = pitch; D.roll = roll;
+  D.M = M.mul(M.mul(M.mul(M.mul(M.T(p[0], p[1], p[2]), M.RY(yaw)), M.RX(pitch)), M.RZ(roll)), M.S(D.sq, D.sq, D.sq));
+  D.bl = D.bl || Math.max(0, Math.sin(t * 3.7) - .93) * 14;
+  return D;
+}
+function tommyPosXZ(t) { // cheap position for Tommy when t >= 8 (no recursion into the dragon)
+  if (t < T_JUMP) return PILE.slice();
+  if (t < T_RUN) return PILE.slice();
+  if (t < T_STOP) { const u = (t - T_RUN) / (T_STOP - T_RUN), s = 1 - Math.pow(1 - u, 2.2); return [lerp(PILE[0], END[0], s), lerp(PILE[1], END[1], s)]; }
+  return END.slice();
+}
+let DSTART = null, FINAL_YAW = 0;
+DSTART = dragonEarly(T_LIFT).p;
+FINAL_YAW = .45;
+
+function dragonHeadM(D) { return M.mul(M.mul(D.M, M.T(0, .2, .26)), M.RX(D.hp)); }
+function dragonMouth(D) { return xfp(dragonHeadM(D), [0, .1, .42]); }
+function dragonHand(D) { return xfp(M.mul(M.mul(D.M, M.T(0, 0, .22)), M.RX(0)), [0, -.04, .42]); }
+
+// ---------------------------------------------------------------- Dragon drawing
+function drawDragon(D, t) {
+  const R = D.M, ol = 2.3, belS = D.bel;
+  part(SP, R, [0, 0, 0], null, [.28 * (1 + .12 * (belS - 1)), .27 * (1 + .14 * (belS - 1)), .34], C.dragon, { ol, spec: .25 });
+  part(SP, R, [0, -.07, .1 + .05 * (belS - 1)], null, [.22 * belS, .21 * belS, .25 * (1 + .25 * (belS - 1))], C.belly, { ol: 0, spec: .2 });
+  // spikes
+  for (let i = 0; i < 5; i++) part(CN, R, [0, .25 - .045 * i, .1 - .11 * i], [-.5, 0, 0], [.06 - .008 * i, .12 - .014 * i, .06 - .008 * i], C.spike, { ol: 1.6 });
+  // tail
+  let tp = [0, -.04, -.3], ang = 0, ang2 = 0;
+  for (let i = 0; i < 5; i++) { const r = .11 - .02 * i; part(SP, R, tp, null, r, C.dragon, { ol: 1.8 });
+    ang = .5 * Math.sin(D.tail + i * .8); tp = [tp[0] + Math.sin(ang) * .1, tp[1] + .03 * i + .01 * Math.cos(D.tail + i), tp[2] - .14]; }
+  part(CN, R, tp, [-1.45, 0, 0], [.1, .2, .06], C.spike, { ol: 1.6 });
+  // legs + arms
+  for (const sd of [-1, 1]) {
+    part(SP, R, [sd * .19, -.12, -.06], null, [.12, .13, .14], C.dragon, { ol: 1.8 });
+    part(SP, R, [sd * .15, -.27, .06], null, [.1, .07, .14], C.dragon, { ol: 1.8 });
+    const sh = M.mul(M.mul(R, M.T(sd * .2, -.02, .2)), M.RX(-D.armFw));
+    part(CY, sh, [0, -.08, 0], null, [.05, .17, .05], C.dragon, { ol: 1.6 });
+    part(SP, sh, [0, -.17, 0], null, .06, C.dragon, { ol: 1.6 });
+  }
+  // wings
+  for (const sd of [-1, 1]) {
+    const hinge = M.mul(M.mul(M.mul(M.mul(R, M.T(sd * .16, .17, -.05)), M.RY(sd > 0 ? -.5 : Math.PI + .5)), M.RZ(sd > 0 ? D.fl : -D.fl * 1)), M.S(.55, .55, .55));
+    draw(WING, M.mul(hinge, xf([0, 0, 0], [0, 0, 0], 1.1)), C.memD, { two: true });
+    draw(WING, M.mul(hinge, M.T(0, 0, .008)), C.mem, { two: true, spec: .2 });
+    draw(WING, M.mul(hinge, M.T(0, 0, -.008)), C.mem, { two: true, spec: .2 });
+  }
+  // head
+  const hm = dragonHeadM(D);
+  part(SP, hm, [0, .12, .06], null, [.26, .24, .25], C.dragon, { ol, spec: .25 });
+  part(SP, hm, [0, .07, .27], null, [.135, .1, .14], C.dragonL, { ol: 1.8 });
+  part(SP, hm, [-.05, .105, .4], null, .02, C.black, {}); part(SP, hm, [.05, .105, .4], null, .02, C.black, {});
+  const mo = D.mo;
+  const jaw = M.mul(M.mul(hm, M.T(0, .03, .2)), M.RX(mo * .75));
+  if (mo > .05) part(SP, hm, [0, .035, .27], null, [.115, .03 + .07 * mo, .12], C.mouth, {});
+  part(SP, jaw, [0, -.02, .08], null, [.115, .05, .14], C.dragonL, { ol: 1.8 });
+  if (mo > .3) part(SP, jaw, [0, .01, .09], null, [.06, .025, .08], C.tongue, {});
+  if (mo > .12) for (let k = -2; k <= 2; k++) part(CN, hm, [k * .035, .05 - .006 * Math.abs(k), .36 - .012 * Math.abs(k)], [Math.PI, 0, 0], [.02, .045, .02], C.white, {});
+  for (const sd of [-1, 1]) {
+    const ex = sd * .115, es = D.es, h = D.hap, bl = clamp(D.bl + h * .65);
+    part(SP, hm, [ex, .18, .22], null, [.1 * es, .115 * es * (1 - bl * .85), .06], C.white, { ol: 1.6 });
+    part(SP, hm, [ex, .18, .262], null, [.075 * es, .09 * es * (1 - bl * .85), .04], C.iris, {});
+    part(SP, hm, [ex, .18, .294], null, [.04 * es, .066 * es * (1 - bl * .85), .03], C.black, {});
+    part(SP, hm, [ex + .02, .21, .318], null, .016, C.white, {});
+    part(CN, hm, [sd * .1, .34, -.02], [-.4, 0, -sd * .35], [.05, .17, .05], C.horn, { ol: 1.6 });
+    part(SP, hm, [sd * .19 * D.ck, .1, .2], null, [.07 * D.ck, .05 * D.ck, .04 * D.ck], C.pink, {});
+    if (h > .3) part(SP, hm, [sd * .15, .08, .32], null, [.04, .02, .02], C.mouth, {});
+  }
+  // cap on his head / in his hands
+  if (D.cap === 2) { const pop = 1 + .25 * Math.exp(-(t - T_CAPON) * 10) * (t > T_CAPON ? 1 : 0); drawCap(M.mul(M.mul(M.mul(hm, M.T(0, .27, .0)), M.RX(.1)), M.S(.62 * pop, .62 * pop, .62 * pop)), {}); }
+  return { hm };
+}
+
+// ---------------------------------------------------------------- Mom
+function momState(t) {
+  const hb0 = sstep(13.58, 13.72, t) * (1 - sstep(14.1, 14.6, t));
+  const wob = t > 14.1 ? .3 * Math.exp(-(t - 14.1) * 2.4) * Math.sin((t - 14.1) * 17) : 0;
+  return { hb: clamp(hb0 + wob, 0, 1.1), z: lerp(-7.6, MOMP[2], sstep(11.9, 12.25, t)) };
+}
+function drawMomFull(t) {
+  const S = momState(t), ol = 2.3, hb = S.hb, R = M.mul(M.T(MOMP[0], MOMP[1], S.z), M.S(.88, .88, .88));
+  const cone = M.mul(R, M.T(0, .52, 0));
+  draw(cylMomDress, M.mul(cone, M.S(.7, .95, .7)), C.dress, { ol, spec: .1 });
+  part(SP, R, [0, 1.1, 0], null, [.22, .22, .17], C.dress, { ol });
+  for (const sd of [-1, 1]) part(SP, R, [sd * .1, .03, .06], null, [.09, .05, .14], C.white, { ol: 1.5 });
+  // arms
+  part(CY, R, [-.27, .95, .03], [0, 0, -.2], [.055, .38, .055], C.skin, { ol: 1.8 });
+  part(SP, R, [-.3, .75, .03], null, .065, C.skin, { ol: 1.8 });
+  const slosh = hb * .4;
+  const sh = M.mul(R, M.mul(M.T(.26, 1.2, 0), M.RX(-.9)));
+  draw(CY, M.mul(sh, xf([0, -.09, 0], null, [.055, .2, .055])), C.skin, { ol: 1.8 });
+  const el = M.mul(M.mul(sh, M.T(0, -.2, 0)), M.RX(-1.4));
+  draw(CY, M.mul(el, xf([0, -.09, 0], null, [.05, .19, .05])), C.skin, { ol: 1.8 });
+  const hand = M.mul(el, M.T(0, -.2, 0));
+  draw(SP, M.mul(hand, xf([0, 0, 0], null, .065)), C.skin, { ol: 1.5 });
+  const mug = M.mul(M.mul(hand, M.T(0, .03, .04)), M.RX(slosh));
+  draw(CY, M.mul(mug, xf([0, .05, 0], null, [.075, .13, .075])), C.white, { ol: 1.8 });
+  draw(CY, M.mul(mug, xf([0, .108, 0], null, [.063, .012, .063])), [.35, .2, .1], {});
+  draw(TRH, M.mul(mug, xf([.075, .05, 0], [1.5708, 0, 0], [.05, .05, .05])), C.white, { ol: 1.2, two: true });
+  // head
+  const hd = M.mul(R, M.T(0, 1.34, 0));
+  const eo = t < 12.3 ? 1.2 : (t < 13.55 ? 1.0 : (t < 13.78 ? 1.5 : (t < 14.15 ? .22 : 1.45)));
+  const mo = t < 13.55 ? .12 : (t < 13.78 ? .5 : (t < 14.15 ? .9 : .45));
+  const browT = t < 12.3 ? 0 : (t < 13.55 ? -.3 : .35);
+  part(SP, hd, [0, .18, 0], null, [.31, .3, .3], C.skin, { ol, spec: .2 });
+  part(SP, hd, [0, .24 + .02 * hb, -.1 - .16 * hb], null, [.34, .34 + .03 * hb, .3 + .22 * hb], C.hair, { ol });
+  for (const sd of [-1, 1]) {
+    part(SP, hd, [sd * .14, .38 + .08 * hb, .22 - .05 * hb], null, [.14, .1, .1], C.hair, { ol: 1.6 });
+    const ex = sd * .115, ey = .2;
+    part(SP, hd, [ex, ey, .26], null, [.085 * eo, .1 * eo, .045], C.white, { ol: 1.5 });
+    part(SP, hd, [ex, ey, .292], null, [.045 * (eo > 1.3 ? .7 : 1), .055 * (eo > 1.3 ? .7 : 1), .03], [.15, .35, .25], {});
+    part(BX, hd, [ex, ey + .115 + .04 * (eo - 1), .28], [0, 0, -sd * browT], [.12, .022, .026], C.hair, {});
+    part(SP, hd, [sd * .19, .1, .24], null, [.06, .04, .03], C.pink, {});
+    part(SP, hd, [sd * .31, .17, 0], null, [.05, .07, .045], C.skin, { ol: 1.4 });
+  }
+  part(SP, hd, [0, .12, .3], null, .033, C.skin, { ol: 1 });
+  part(SP, hd, [0, .04 - .02 * mo, .275], null, [.05 + .02 * mo, .012 + .07 * mo, .03], C.mouth, { ol: 1.2 });
+  // ponytail
+  const dir = (() => { const a = [0, -1, -.35], b = [0, .12, -1]; const d = v3(a, b, clamp(hb)); const l = Math.hypot(...d); return d.map(v => v / l); })();
+  let q = [0, 1.62, -.3];
+  for (let i = 0; i < 5; i++) { const wv = .035 * i * hb * Math.sin(t * 42 + i * 1.3);
+    part(SP, R, [q[0] + wv, q[1], q[2] + S.z * 0], null, .1 - .012 * i + (i === 4 ? .03 : 0), C.hair, { ol: 1.6 });
+    q = [q[0] + dir[0] * .15 + wv, q[1] + dir[1] * .15, q[2] + dir[2] * .15]; }
+}
+const cylMomDress = cylMesh(24, .55, 1);
+
+// ---------------------------------------------------------------- world
+const flowers = (() => { const f = []; for (let i = 0; i < 46; i++) { const side = i % 3; let x, z;
+  if (side === 0) { x = (hs(i) < .5 ? -1 : 1) * (4.1 + .8 * hs(i + 9)); z = -6.5 + 11 * hs(i + 3); } else if (side === 1) { x = (hs(i + 5) - .5) * 7; z = -6.6 - .1 * hs(i); if (Math.abs(x) < 1.1) x += 2.2 * Math.sign(x || 1); } else { x = (hs(i + 11) < .5 ? -1 : 1) * (1.4 + 2.6 * hs(i + 2)); z = -3.5 + 7 * hs(i + 4); if (Math.abs(x) < 1.0) x *= 2; }
+  f.push({ x, z, c: [[1, .35, .5], [1, .85, .15], [.95, .95, 1], [.8, .4, 1], [1, .55, .15]][Math.floor(hs(i + 7) * 5)], h: .3 + .2 * hs(i + 1) }); } return f; })();
+function shadow(x, z, rad, a) { draw(QD, xf([x, .016, z], null, [rad * 2, 1, rad * 2]), [.04, .09, .05], { mode: 4, alpha: a, blend: 1 }); }
+function drawWorld(t) {
+  draw(QD, xf([0, 0, 0], null, [300, 1, 300]), [.40, .76, .28], { mode: 1 });
+  draw(BX, xf([0, .012, -3.9], null, [1.5, .02, 7.0]), [.86, .76, .56], {});
+  // house
+  draw(BX, xf([0, 1.7, -7.6], null, [8, 3.4, .4]), [.98, .91, .76], {});
+  draw(PRISM, xf([0, 4.35, -7.6], [0, 0, Math.PI / 2], [2.1, 9, 2.1]), [.8, .3, .2], { ol: 2 });
+  draw(BX, xf([2.6, 5.3, -7.9], null, [.7, 1.6, .7]), [.72, .3, .24], { ol: 1.6 });
+  for (const sx of [-1, 1]) { draw(BX, xf([sx * 2.5, 1.95, -7.37], null, [1.45, 1.35, .12]), C.white, { ol: 1.5 });
+    draw(BX, xf([sx * 2.5, 1.95, -7.3], null, [1.2, 1.1, .1]), [.55, .8, .98], { spec: .8 });
+    draw(BX, xf([sx * 2.5, 1.95, -7.24], null, [.06, 1.1, .05]), C.white, {}); draw(BX, xf([sx * 2.5, 1.95, -7.24], null, [1.2, .06, .05]), C.white, {}); }
+  draw(BX, xf([0, 1.2, -7.37], null, [1.4, 2.4, .14]), C.white, { ol: 1.5 });
+  draw(BX, xf([0, 1.1, -7.31], null, [1.1, 2.2, .06]), [.1, .07, .09], {});
+  draw(BX, xf([0, .075, -7.0], null, [1.9, .15, .75]), [.72, .72, .74], { ol: 1.6 });
+  const da = 1.75 * sstep(T_DOOR, T_DOOR + .4, t);
+  draw(BX, M.mul(M.mul(M.T(.55, .15, -7.25), M.RY(da)), xf([-.55, 1.05, 0], null, [1.1, 2.1, .07])), [.58, .34, .18], { ol: 1.6 });
+  draw(SP, M.mul(M.mul(M.T(.55, .15, -7.25), M.RY(da)), xf([-.95, 1.0, .06], null, .05)), C.gold, { spec: .9 });
+  // fences
+  for (const sx of [-1, 1]) { for (let i = 0; i < 28; i++) draw(BX, xf([sx * 5.2, .5, -7.2 + i * .5], null, [.07, 1.0, .22]), C.white, { ol: 1.2 });
+    draw(BX, xf([sx * 5.2, .35, -.6], null, [.08, .1, 14]), C.white, {}); draw(BX, xf([sx * 5.2, .75, -.6], null, [.08, .1, 14]), C.white, {}); }
+  // trees
+  for (const [x, z, s] of [[-7, -3.5, 1.2], [7.5, -4.5, 1.4], [-7.5, 3.5, 1.1], [8, 2, 1.3]]) {
+    draw(CY, xf([x, 1.4 * s, z], null, [.3 * s, 2.8 * s, .3 * s]), [.45, .3, .18], { ol: 1.5 });
+    for (const [dx, dy, dz, r] of [[0, 3.4, 0, 1.5], [.9, 2.9, .3, 1.1], [-.9, 3, -.2, 1.2], [.1, 4.2, .1, 1.0]]) draw(SP, xf([x + dx * s, dy * s, z + dz * s], null, r * s), [.18, .6, .24], { ol: 2 }); }
+  // flowers
+  for (const f of flowers) { draw(CY, xf([f.x, f.h / 2, f.z], null, [.022, f.h, .022]), [.2, .6, .2], {}); draw(SP, xf([f.x, f.h + .04, f.z], null, [.11, .08, .11]), f.c, { ol: 1 }); draw(SP, xf([f.x, f.h + .1, f.z], null, .04), [1, .85, .2], {}); }
+  // bush
+  const bt = t < 2.0 ? Math.exp(-t * 1.7) * Math.sin(t * 30) * .06 : 0;
+  for (const [dx, dy, dz, r] of [[0, .7, 0, .95], [-.7, .55, .2, .7], [.75, .6, .15, .75], [.1, 1.15, -.1, .7], [-.2, .5, .7, .65], [.4, .5, -.6, .7]])
+    draw(SP, xf([BUSH[0] + dx + bt * dy, dy, BUSH[1] + dz], null, r * (1 + bt)), C.leaf, { ol: 2.2 });
+}
+
+// ---------------------------------------------------------------- coins / pile
+const NC = 210, NS = 28, coins = [];
+const surf = r => Math.max(0, .58 * Math.sqrt(Math.max(0, 1 - (r / 1.25) * (r / 1.25)))) - .06;
+function ballistic(P0, L, D, g) { return [(L[0] - P0[0]) / D, (L[1] - P0[1] + .5 * g * D * D) / D, (L[2] - P0[2]) / D]; }
+function initCoins() {
+  for (let i = 0; i < NC + NS; i++) {
+    const splash = i >= NC, a = hs(i * 3 + 2) * Math.PI * 2, rad = 1.2 * Math.pow(hs(i * 3 + 3), .55);
+    const L = [PILE[0] + Math.cos(a) * rad, surf(rad) + .05 + .09 * hs(i + 50), PILE[1] + Math.sin(a) * rad];
+    let t0, P0, D;
+    if (!splash) { t0 = T_BURP + .02 + .4 * Math.pow(hs(i + 100), 1.2); const dr = dragonState(t0); P0 = add3(dragonMouth(dr), [0, .1, 0]); D = (8.05 + 1.15 * hs(i + 200)) - t0; }
+    else { t0 = T_LAND; P0 = [PILE[0] + (hs(i) - .5) * .5, .7, PILE[1] + (hs(i + 4) - .5) * .5]; D = .75 + .5 * hs(i + 8); }
+    const tl = Math.atan2(Math.sin(a), Math.cos(a)), th = clamp(rad / 1.25) * .8;
+    coins.push({ t0, P0, L, D, v: ballistic(P0, L, D, 8), sp: [(hs(i + 300) - .5) * 24, (hs(i + 301) - .5) * 24], tilt: [th * Math.sin(a), -th * Math.cos(a)], suck: T_SUCK0 + (T_SUCK1 - T_SUCK0 - .45) * hs(i + 400), splash });
+  }
+}
+function drawCoins(t) {
+  const mound = sstep(7.7, 9.3, t) * (1 - sstep(T_SUCK0, T_SUCK1 + .1, t));
+  if (mound > .01) draw(SP, xf([PILE[0], -.08, PILE[1]], null, [1.2 * mound, .62 * mound, 1.2 * mound]), C.goldD, { spec: .6, emis: .08 });
+  const dm = t > T_SUCK0 ? dragonMouth(dragonState(t)) : null;
+  coins.forEach((c, i) => {
+    if (t < c.t0) return;
+    let p, rx = 0, rz = 0, sc = 1;
+    const tau = t - c.t0;
+    if (tau < c.D) { p = [c.P0[0] + c.v[0] * tau, c.P0[1] + c.v[1] * tau - 4 * tau * tau, c.P0[2] + c.v[2] * tau]; rx = c.sp[0] * tau; rz = c.sp[1] * tau; }
+    else {
+      const b = tau - c.D; p = [c.L[0], c.L[1] + .07 * Math.exp(-b * 9) * Math.abs(Math.sin(b * 16)), c.L[2]]; rx = c.tilt[0]; rz = c.tilt[1];
+      if (t > c.suck) { const u = (t - c.suck) / .45; if (u > 1) return; const e = easeIn(u); p = [lerp(p[0], dm[0], e) + .5 * Math.sin(u * 9 + i) * (1 - e), lerp(p[1], dm[1], e) + 1.1 * Math.sin(Math.PI * u), lerp(p[2], dm[2], e) + .5 * Math.cos(u * 9 + i) * (1 - e)]; rx = u * 14 + i; rz = u * 11; sc = 1 - .6 * e; }
+    }
+    draw(CY, M.mul(M.T(p[0], p[1], p[2]), M.mul(M.RX(rx), M.mul(M.RZ(rz), M.S(.095 * sc, .03 * sc, .095 * sc)))), C.gold, { spec: .9, emis: .12 + .12 * Math.sin(t * 9 + i) });
+  });
+}
+
+// ---------------------------------------------------------------- effects
+const FX = [];
+function emit(t0, n, origin, vel, life, size, seed, grav) { for (let i = 0; i < n; i++) { const k = seed + i * 7.31; FX.push({ t0: t0 + (hs(k + 1) * .15), p0: origin(k), v: vel(k), life: life * (.7 + .5 * hs(k + 2)), size: size * .65 * (.6 + .8 * hs(k + 3)), spin: (hs(k + 4) - .5) * 14, g: grav === undefined ? 3 : grav, c: hs(k + 5) > .3 ? [1, .86, .35] : [1, 1, .9] }); } }
+function initFX() {
+  const dyn = (t) => dragonMouth(dragonState(t));
+  const m1 = dyn(6.97), m2 = dyn(T_BURP2), mh1 = dyn(6.07), mh2 = dyn(6.52);
+  emit(6.07, 8, () => mh1, k => [(hs(k) - .5) * 2, 1 + hs(k + 1) * 2, (hs(k + 2) - .5) * 2], .5, .12, 10);
+  emit(6.52, 12, () => mh2, k => [(hs(k) - .5) * 3, 1 + hs(k + 1) * 3, (hs(k + 2) - .5) * 3], .55, .14, 40);
+  emit(6.97, 46, () => m1, k => [(hs(k) - .5) * 5, 3 + hs(k + 1) * 6, (hs(k + 2) - .5) * 5], .9, .2, 100, 4);
+  emit(T_LAND, 16, () => [PILE[0], .7, PILE[1]], k => [(hs(k) - .5) * 6, 2 + hs(k + 1) * 4, (hs(k + 2) - .5) * 6], .7, .17, 200, 5);
+  emit(T_BURP2, 60, () => m2, k => { const a = hs(k) * 6.28, r = hs(k + 1) * .35, sp = 6 + hs(k + 2) * 9; return [Math.sin(a) * r * sp * .5 - .5, Math.cos(a) * r * sp * .5 + .5, -sp]; }, .9, .21, 300, 1);
+  emit(T_COIN, 10, () => [END[0], 1.4, END[1]], k => [(hs(k) - .5) * 3, 1.5 + hs(k + 1) * 2, (hs(k + 2) - .5) * 3], .45, .12, 400);
+  emit(T_CAPON, 14, () => { const D = dragonState(T_CAPON); return add3(D.p, [0, .7, 0]); }, k => [(hs(k) - .5) * 3, 1 + hs(k + 1) * 2, (hs(k + 2) - .5) * 3], .55, .13, 500);
+  // dust
+  const puffs = [];
+  for (let i = 0; i < 6; i++) puffs.push([1.35, [AP[0] + (hs(i) - .5) * .8, .1, AP[1] + (hs(i + 3) - .5) * .8]]);
+  for (let i = 0; i < 8; i++) puffs.push([T_LAND, [PILE[0] + (hs(i + 20) - .5) * 1.8, .2, PILE[1] + (hs(i + 23) - .5) * 1.8]]);
+  for (let i = 0; i < 17; i++) { const t0 = T_RUN + .14 * i, u = (t0 - T_RUN) / (T_STOP - T_RUN), s = 1 - Math.pow(1 - clamp(u), 2.2); puffs.push([t0, [lerp(PILE[0], END[0], s), .08, lerp(PILE[1], END[1], s) + .25]]); }
+  for (let i = 0; i < 6; i++) puffs.push([T_STOP + .05 * i, [END[0] + (hs(i + 40) - .5) * .5, .08, END[1] + .3 + .06 * i]]);
+  return puffs;
+}
+let DUST = null;
+function drawFX(t, cam) {
+  // dust puffs
+  for (const [t0, p] of DUST) { const tau = t - t0; if (tau < 0 || tau > .6) continue; const u = tau / .6; if (Math.hypot(p[0] - cam.p[0], p[1] - cam.p[1], p[2] - cam.p[2]) < 1.5) continue;
+    draw(SP, xf([p[0], p[1] + .35 * u, p[2]], null, .13 + .38 * u), [.97, .93, .84], { mode: 3, alpha: .55 * Math.pow(1 - u, 1.3), blend: 1 }); }
+  // burp gas puffs
+  for (const [tb, col] of [[6.97, [1, .95, .55]], [T_BURP2, [1, .93, .5]]]) { const tau = t - tb; if (tau < 0 || tau > .7) continue; const u = tau / .7; const dr = dragonState(tb), m = dragonMouth(dr);
+    const dir = tb < 8 ? [0, 1, 0] : [0, 0, -1]; for (let k = 0; k < 4; k++) draw(SP, xf([m[0] + dir[0] * u * (1.4 + k * .3), m[1] + dir[1] * u * (1.4 + k * .3), m[2] + dir[2] * u * (1.4 + k * .3)], null, .15 + .35 * u + k * .05), col, { mode: 3, alpha: .4 * (1 - u), blend: 1 }); }
+  // sparkles (billboard stars)
+  const bx = cam.basis.x, by = cam.basis.y, bz = cam.basis.z;
+  for (const s of FX) { const tau = t - s.t0; if (tau < 0 || tau > s.life) continue; const u = tau / s.life;
+    const p = [s.p0[0] + s.v[0] * tau, s.p0[1] + s.v[1] * tau - .5 * s.g * tau * tau, s.p0[2] + s.v[2] * tau];
+    const sz = s.size * (1 - u) * (.7 + .3 * Math.sin(tau * 40 + s.spin)), a = s.spin * tau;
+    const m = new Float32Array([bx[0] * sz * Math.cos(a) + by[0] * sz * Math.sin(a), bx[1] * sz * Math.cos(a) + by[1] * sz * Math.sin(a), bx[2] * sz * Math.cos(a) + by[2] * sz * Math.sin(a), 0,
+      -bx[0] * sz * Math.sin(a) + by[0] * sz * Math.cos(a), -bx[1] * sz * Math.sin(a) + by[1] * sz * Math.cos(a), -bx[2] * sz * Math.sin(a) + by[2] * sz * Math.cos(a), 0, bz[0] * sz, bz[1] * sz, bz[2] * sz, 0, p[0], p[1], p[2], 1]);
+    const m2 = new Float32Array(m); for (let q = 0; q < 12; q++) if (q % 4 !== 3) m2[q] *= 1.3;
+    draw(STAR, m2, [.95, .5, .08], { mode: 3, alpha: .85 * (1 - u * u), blend: 1, two: true });
+    draw(STAR, m, s.c, { mode: 3, alpha: .95 * (1 - u * u), blend: 1, two: true }); }
+  // shock rings
+  for (const [tb, up] of [[6.97, true], [T_BURP2, false]]) for (let k = 0; k < 3; k++) { const tau = t - tb - k * .1; if (tau < 0 || tau > .55) continue; const u = tau / .55;
+    const m = dragonMouth(dragonState(tb)); const c = up ? [m[0], m[1] + 1 + u * 2.5, m[2]] : [m[0] - .5 * u, m[1] + .2, m[2] - u * 7];
+    draw(TR, xf(c, up ? [0, 0, 0] : [Math.PI / 2, 0, 0], [.4 + 1.8 * u, .4 + 1.8 * u, .4 + 1.8 * u]), [1, .8, .25], { mode: 3, alpha: .7 * (1 - u), blend: 1, two: true }); }
+  // leaves swirling around the action
+  if (t < 8.0) { const F = focusAt(Math.min(t, 7.0)); for (let i = 0; i < 56; i++) { const k = hs(i), r = 1.0 + 2.2 * hs(i + 5), a = hs(i + 9) * 6.28 + t * (1.5 + 2 * hs(i + 2)), h = -.6 + 2.4 * hs(i + 13) + .4 * Math.sin(t * 3 + i);
+    const fade = sstep(.3, .8, t) * (1 - sstep(6.8, 7.8, t)); if (fade <= 0) continue;
+    const col = k < .4 ? [.3, .75, .25] : k < .75 ? [.85, .8, .2] : [.9, .5, .15];
+    const lp = [F[0] + r * Math.cos(a), F[1] + h, F[2] + r * Math.sin(a)];
+    if (Math.hypot(lp[0] - cam.p[0], lp[1] - cam.p[1], lp[2] - cam.p[2]) < 1.3) continue;
+    draw(SP, xf(lp, [t * 6 + i, t * 5, 0], [.06 * fade, .01 * fade, .1 * fade]), col, { two: true }); } }
+}
+
+// ---------------------------------------------------------------- cap (in flight / held)
+function capWorld(t, tommyHeadM, dr) {
+  if (t < T_CAPFLY) return null;
+  const start = xfp(tommyHeadM, [0, .38, 0]);
+  if (t < T_CAPFLY + .6) {
+    const e = easeIO((t - T_CAPFLY) / .6), hand = dragonHand(dr);
+    const p = v3(start, hand, e); p[1] += 1.4 * Math.sin(Math.PI * e);
+    return M.mul(M.mul(M.mul(M.T(p[0], p[1], p[2]), M.RY(e * 12)), M.RX(e * 9 * 0.5)), M.RZ(e * 3));
+  }
+  if (t < 14.2) { const h = dragonHand(dr); return M.mul(M.mul(dr.M, M.T(0, -.02, .48)), M.RX(-1.2)); }
+  if (t < T_CAPON) { const e = easeIO((t - 14.2) / (T_CAPON - 14.2)); const a = M.mul(dr.M, M.T(0, -.02, .48)), hm = dragonHeadM(dr); const p = v3(pos(a), xfp(hm, [0, .45, 0]), e); p[1] += .4 * Math.sin(Math.PI * e); return M.mul(M.T(p[0], p[1], p[2]), M.RX(-1.2 * (1 - e))); }
+  return null;
+}
+function coinOnHead(t) { // the coin that clinks on Tommy's head
+  if (t < 13.45) return null;
+  const hit = [END[0], 1.78 * TS + .06, END[1]], start = add3(dragonMouth(dragonState(13.45)), [0, 0, 0]);
+  if (t < T_COIN) { const tau = t - 13.45, D = T_COIN - 13.45, v = ballistic(start, hit, D, 8); return { p: [start[0] + v[0] * tau, start[1] + v[1] * tau - 4 * tau * tau, start[2] + v[2] * tau], rx: tau * 20, rz: tau * 13 }; }
+  const tau = t - T_COIN, ground = [END[0] - .45, .04, END[1] + .4], D = .5, v = ballistic(hit, ground, D, 8);
+  if (tau < D) return { p: [hit[0] + v[0] * tau, hit[1] + v[1] * tau - 4 * tau * tau, hit[2] + v[2] * tau], rx: tau * 22, rz: tau * 12 };
+  const b = tau - D; return { p: [ground[0], ground[1] + .05 * Math.exp(-b * 10) * Math.abs(Math.sin(b * 18)), ground[2]], rx: 0, rz: 0 };
+}
+
+// ---------------------------------------------------------------- cameras
+function focusAt(t) {
+  const T = tommyState(t), D = dragonState(t);
+  return [(T.p[0] + D.p[0]) / 2, (T.p[1] + .75 + D.p[1]) / 2, (T.p[2] + D.p[2]) / 2];
+}
+function camOrbit(t) {
+  let F = focusAt(Math.min(t, 7.1));
+  const D = dragonState(t), k = sstep(5.9, 6.7, t);
+  F = v3(F, [D.p[0], D.p[1] + .05, D.p[2]], k);
+  if (t > 7.1) { const T = tommyState(t); F = v3(F, [T.p[0], T.p[1] + 1.0, T.p[2]], sstep(7.15, 7.75, t)); }
+  let a = .45 + 2.3 * t + 1.5 * sstep(3.85, 4.15, t);
+  const aT = nearestAngle(a, D.yaw); a = lerp(a, aT, k);
+  const r = (t < 3.9 ? lerp(3.3, 2.5, sstep(0, 3.9, t)) : lerp(2.5, 4.3, sstep(3.9, 6.0, t))) * lerp(1, .78, k);
+  const hr = (t < 3.9 ? lerp(1.0, .5, sstep(0, 3.9, t)) : lerp(.5, 2.0, sstep(3.9, 5.6, t))) * lerp(1, .2, k) + .1;
+  const roll = .12 * Math.sin(t * 2.2) + .3 * (sstep(3.85, 4.0, t) - sstep(4.0, 4.2, t));
+  return { p: [F[0] + r * Math.sin(a), Math.max(.35, F[1] + hr), F[2] + r * Math.cos(a)], t: [F[0], F[1] + .1, F[2]], fov: lerp(60, 52, k), roll };
+}
+function camFace(t) {
+  const u = clamp((t - 8) / 1.3), T = tommyState(Math.max(t, 8.0)), hp = xfp(tommyRig(T).head, [0, .3, 0]);
+  return { p: [hp[0] + lerp(.55, .25, u), hp[1] - .12, hp[2] + lerp(2.3, 1.8, u)], t: [hp[0], hp[1] - .02, hp[2]], fov: lerp(50, 44, u), roll: .09 * Math.sin(t * 9) * (1 - u) + .05 };
+}
+function camRun(t) {
+  const T = tommyState(t), u = sstep(9.3, 12.0, t);
+  return { p: [lerp(.4, 1.4, u), lerp(1.0, 1.8, u), lerp(.6, 1.2, u)], t: [lerp(0, T.p[0], .9), .65 + lerp(0, .3, u), T.p[2]], fov: 62, roll: .03 * Math.sin(t * 10) };
+}
+function camHouse(t) {
+  const s = sstep(12, 13.9, t);
+  return { p: [1.4 + .15 * s, 1.8 + .1 * s, 1.2 - .2 * s], t: [-.35, 1.1, -6.0], fov: 52, roll: 0 };
+}
+function camFinal(t) {
+  const D = dragonState(t), dist = lerp(2.4, 1.8, sstep(14.5, 15, t));
+  const hm = dragonHeadM(D), hp = xfp(hm, [0, .15, .1]);
+  const f = [Math.sin(FINAL_YAW), 0, Math.cos(FINAL_YAW)];
+  return { p: [D.p[0] + f[0] * dist, D.p[1] + .2, D.p[2] + f[2] * dist], t: hp, fov: 50, roll: 0 };
+}
+const mixCam = (a, b, w) => ({ p: v3(a.p, b.p, w), t: v3(a.t, b.t, w), fov: lerp(a.fov, b.fov, w), roll: lerp(a.roll, b.roll, w) });
+function cameraAt(t) {
+  if (t < 7.85) return camOrbit(t);
+  if (t < 8.15) { const w = sstep(7.85, 8.15, t), c = mixCam(camOrbit(t), camFace(t), w); c.roll += .5 * Math.sin(Math.PI * w); return c; }
+  if (t < 9.2) return camFace(t);
+  if (t < 9.5) return mixCam(camFace(t), camRun(t), sstep(9.2, 9.5, t));
+  if (t < 11.7) return camRun(t);
+  if (t < 12.15) { const w = sstep(11.7, 12.15, t), c = mixCam(camRun(t), camHouse(t), w); c.roll += .22 * Math.sin(Math.PI * w); return c; }
+  if (t < 13.95) return camHouse(t);
+  if (t < 14.6) { const w = sstep(13.95, 14.6, t), c = mixCam(camHouse(t), camFinal(t), w); c.roll += .18 * Math.sin(Math.PI * w); return c; }
+  return camFinal(t);
+}
+
+// ---------------------------------------------------------------- frame
+function renderGL(t) {
+  const cam = cameraAt(t), asp = W / H;
+  const up = [Math.sin(cam.roll), Math.cos(cam.roll), 0];
+  const lk = M.look(cam.p, cam.t, up), fov = cam.fov * Math.PI / 180;
+  const VP = M.mul(M.persp(fov, asp, .08, 160), lk.m);
+  cam.basis = { x: lk.x, y: lk.y, z: lk.z };
+  gl.viewport(0, 0, W, H); gl.clearColor(.76, .91, 1, 1);
+  gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  // sky
+  gl.useProgram(PS); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); blendState = 0;
+  gl.bindVertexArray(emptyVAO);
+  gl.uniform3fv(US.uR, lk.x); gl.uniform3fv(US.uU, lk.y); gl.uniform3fv(US.uF, [-lk.z[0], -lk.z[1], -lk.z[2]]);
+  gl.uniform3fv(US.uSun, [.45, .55, -.7].map((v, i, a) => v / Math.hypot(...a))); gl.uniform1f(US.uTan, Math.tan(fov / 2)); gl.uniform1f(US.uAsp, asp); gl.uniform1f(US.uT, t);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  gl.useProgram(PM);
+  gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3fv(U.uCam, cam.p); gl.uniform3fv(U.uLight, LIGHT); gl.uniform3fv(U.uFog, FOG); gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uOutline, 0);
+  drawWorld(t);
+  // shadows
+  const T = tommyState(t), D = dragonState(t);
+  shadow(T.p[0], T.p[2], .5, .32 * Math.exp(-Math.max(0, T.p[1]) / 3));
+  shadow(D.p[0], D.p[2], .45, .3 * Math.exp(-Math.max(0, D.p[1]) / 3));
+  const mound = sstep(7.7, 9.3, t) * (1 - sstep(T_SUCK0, T_SUCK1 + .1, t)); if (mound > .02) shadow(PILE[0], PILE[1], 1.5 * mound, .3);
+  if (t >= T_DOOR) shadow(MOMP[0], MOMP[2] + .1, .5, .3);
+  // actors
+  const tr = drawTommy(T, t, t < T_CAPFLY);
+  drawDragon(D, t);
+  const cw = capWorld(t, tr.headM, D); if (cw) { const cs = t < T_CAPFLY + .6 ? lerp(TS, .62, (t - T_CAPFLY) / .6) : .62; drawCap(M.mul(cw, M.S(cs, cs, cs)), {}); }
+  if (t >= T_DOOR - .05) drawMomFull(t);
+  const ch = coinOnHead(t); if (ch) draw(CY, M.mul(M.T(ch.p[0], ch.p[1], ch.p[2]), M.mul(M.RX(ch.rx), M.mul(M.RZ(ch.rz), M.S(.12, .035, .12)))), C.gold, { spec: .9, emis: .2 });
+  drawCoins(t);
+  drawFX(t, cam);
+}
+let INIT = false;
+function init() { if (INIT) return; INIT = true; initCoins(); DUST = initFX(); }
+window.renderFrame = function (f, S) {
+  init(); S = S || 1;
+  if (f >= NF - 3) { actx.globalAlpha = 1; actx.fillStyle = '#000'; actx.fillRect(0, 0, W, H); return; }
+  const t = f / FPS, shutter = .55 / FPS;
+  for (let s = 0; s < S; s++) { const tt = Math.max(0, t + ((s + .5) / S - .5) * shutter * (S > 1 ? 1 : 0)); renderGL(tt); actx.globalAlpha = 1 / (s + 1); actx.drawImage(cv, 0, 0); }
+  actx.globalAlpha = 1;
+};
+window.frameJPEG = q => acc.toDataURL('image/jpeg', q || .93);
+window.NUM_FRAMES = NF;
+window.READY = true;
+</script></body></html>
