@@ -1,0 +1,60 @@
+name: Render Minahal Kita (film with Filipino voices)
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: "Voice engine: auto (edge-tts, then espeak-ng), edge, espeak"
+        default: "auto"
+  push:
+    branches: [minahal-kita]
+    paths:
+      - "minahal/**"
+      - ".github/workflows/render-minahal.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: minahal
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+
+      - name: Python packages and Chromium
+        run: |
+          pip install numpy playwright edge-tts
+          playwright install --with-deps chromium
+
+      - name: Render (voices, audio, frames, mux)
+        run: python film.py all --w 1080 --h 1920 --preset veryfast --crf 21 --engine "${{ github.event.inputs.engine || 'auto' }}"
+
+      - name: Keep the video as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: minahal_kita
+          path: |
+            minahal/out/minahal_kita.mp4
+            minahal/build/lines.json
+          if-no-files-found: error
+
+      - name: Publish a release with the video
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "minahal-${{ github.run_number }}" out/minahal_kita.mp4 \
+            --title "Minahal kita, pero iniwan mo ako (run ${{ github.run_number }})" \
+            --notes "Rendered by GitHub Actions from minahal/index.html. 1080x1920, 30fps, Filipino voices from edge-tts (or espeak-ng if edge-tts was unreachable)."
