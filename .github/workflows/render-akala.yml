@@ -1,0 +1,50 @@
+name: Render Akala Ko Ako Lang
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "akala/**"
+      - ".github/workflows/render-akala.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
+
+      - name: Python packages and Chromium
+        run: |
+          pip install numpy playwright
+          playwright install --with-deps chromium
+
+      - name: Render (timeline, audio, frames, mux)
+        run: python akala/vidtool.py all
+
+      - name: Keep the video as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: akala_ko_ako_lang
+          path: akala/out/akala_ko_ako_lang.mp4
+          if-no-files-found: error
+
+      - name: Publish a release with the video
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "akala-${{ github.run_number }}" akala/out/akala_ko_ako_lang.mp4 \
+            --title "Akala Ko Ako Lang (run ${{ github.run_number }})" \
+            --notes "Rendered by GitHub Actions from akala/scene.html. 1080x1920, 30fps, Filipino voices via espeak-ng."
