@@ -220,6 +220,7 @@ const RATE={x:40,z:40,y:10,yaw:9,l1x:13,l2x:13,l1k:13,l2k:13,a1x:11,a2x:11,open:
 function mkChar(n){const c=document.createElement('canvas');c.width=c.height=256;
  return{n,d:DEF[n],c:{...P0},t:{...P0},cvs:c,g:c.getContext('2d'),tex:mkTex(c),vis:false,speak:0,pulse:0,blink:0,nb:1+Math.random()*3,ph:Math.random()*6,lipT:Math.random()*9,walk:0,lastStep:0,j:{h1:[0,0,0],h2:[0,0,0],head:[0,0,0]}}}
 const C={mark:mkChar('mark'),anna:mkChar('anna'),josh:mkChar('josh'),carlo:mkChar('carlo')};
+for(const k in C)C[k].id=k;
 const show=names=>{for(const k in C)C[k].vis=names.includes(k)};
 const pose=(ch,o)=>Object.assign(ch.t,o);
 const snap=ch=>Object.assign(ch.c,ch.t);
@@ -248,12 +249,57 @@ function stepChars(dt){
   ch.nb-=dt;if(ch.nb<0&&ch.blink<=0){ch.blink=.0001;ch.nb=2+Math.random()*3.2}
   if(ch.blink>0){ch.blink+=dt/.15;if(ch.blink>=1)ch.blink=0}
   const sp=F.state==='play'&&SC[F.si].beats[F.bi]&&SC[F.si].beats[F.bi].who===k&&!F.lineDone;ch.speak=sp?1:0;
-  if(sp)ch.lipT+=dt;ch.pulse=Math.max(0,ch.pulse-dt*4)}
+  if(sp)ch.lipT+=dt;ch.pulse=Math.max(0,ch.pulse-dt*4);
+  /* amplitude of the voice right now (0..1), syllable counter, emotion weights */
+  let ln=0;if(sp){const bb=SC[F.si].beats[F.bi];ln=(RENDER&&bb.env)?(bb.env[Math.min(bb.env.length-1,Math.floor(F.bt*30))]||0):.5+.5*Math.sin(ch.lipT*5.4)}
+  ch.emA=(ch.emA||0)+(ln-(ch.emA||0))*Math.min(1,dt/.12);
+  if(ln<.2)ch.low=1;else if(ln>.38&&ch.low){ch.low=0;ch.syl=(ch.syl||0)+1}
+  const live=F.state==='play'&&F.curEmo&&!F.lineDone&&F.speaking;
+  ch.ew=(ch.ew||0)+(((live&&F.curWho===k)?1:0)-(ch.ew||0))*Math.min(1,dt/.2);
+  ch.rw=(ch.rw||0)+(((live&&F.curWho!==k&&F.bt>.35)?1:0)-(ch.rw||0))*Math.min(1,dt/.35);
+  ch.sobv=Math.max(0,(ch.sobv||0)-dt*2.2)}
 }
-function faceOf(ch){const c=ch.c;let lip=0;
+/* ===== emotion layer: offsets on top of the scene's base expression ===== */
+const EMF={
+ hurt:{brow:-.35,eye:-.08,smile:-.3,tear:.15,ly:.25,trem:.35,nod:.5,emph:.5},
+ plead:{brow:-.65,eye:.12,smile:-.35,lift:.25,tear:.3,ly:0,trem:.9,nod:.4,emph:.9},
+ shock:{brow:-.15,eye:.25,smile:-.15,lift:.7,nod:.3,emph:.8},
+ accuse:{brow:.55,eye:-.05,smile:-.45,nod:.9,emph:1},
+ grief:{brow:-.55,eye:-.18,smile:-.55,tear:.4,ly:.35,trem:1.2,nod:.5,emph:.4,sob:1},
+ bittersweet:{brow:-.4,eye:-.1,smile:.2,tear:.35,ly:.15,trem:.5,nod:.3,emph:.4},
+ hope:{brow:-.2,eye:0,smile:.4,tear:.15,ly:-.1,nod:.4,emph:.5},
+ cold:{brow:.25,eye:-.25,smile:-.2,skew:.7,nod:.1,emph:.25},
+ snap:{brow:.85,eye:.05,smile:-.6,nod:1,emph:1.2},
+ tired:{brow:-.4,eye:-.32,smile:-.45,ly:.3,nod:.2,emph:.2},
+ sorry:{brow:-.5,eye:0,smile:-.4,ly:.2,nod:.3,emph:.4},
+ calm:{brow:-.1,eye:0,smile:.15,nod:.5,emph:.4},
+ gentle:{brow:-.35,eye:0,smile:.3,nod:.4,emph:.3},
+ firm:{brow:.1,eye:.05,smile:-.1,nod:.8,emph:.8},
+ warm:{brow:-.3,eye:.05,smile:.3,nod:.3,emph:.4},
+ cheer:{brow:-.1,eye:.1,smile:.9,lift:.35,nod:1,emph:1}};
+/* how the others in the scene react while someone speaks */
+const REACT={
+ snap:{brow:-.6,eye:.2,smile:-.5,tear:.25,ly:.2},cold:{brow:-.45,smile:-.45,tear:.2,ly:.3},accuse:{brow:-.25,eye:.1,smile:-.25},
+ tired:{brow:-.55,smile:-.5,tear:.25,ly:.2},shock:{lift:.45,eye:.15,smile:-.2},plead:{brow:-.3,smile:-.15,tear:.1},grief:{brow:-.4,smile:-.2,tear:.15},
+ hurt:{brow:-.3,smile:-.1},bittersweet:{brow:-.3,tear:.15},hope:{smile:.25},cheer:{smile:.45,lift:.15},warm:{smile:.2},gentle:{smile:.1,brow:-.15},sorry:{brow:-.2}};
+function emoApply(ch){
+ const c=ch.c,E=EMF[F.curEmo];if(!E)return c;
+ const ew=ch.ew||0,rw=ch.rw||0;if(ew<.01&&rw<.01&&!ch.sobv)return c;
+ const p=Object.assign({},c),em=Math.max(0,(ch.emA||0)-.3);
+ if(ew>=.01){const w=ew;
+  p.brow+=(E.brow||0)*w;p.eye+=(E.eye||0)*w+em*.08*w;p.smile+=(E.smile||0)*w;p.tear=clamp(p.tear+(E.tear||0)*w,0,1.2);
+  p.ly+=(E.ly||0)*w;p.lift+=(E.lift||0)*w+em*(E.emph||0)*.45*w;p.skew=(E.skew||0)*w;p.trem=(E.trem||0)*w;
+  p.hx+=(em*.12*(E.nod||0)-.015)*w;p.hz+=Math.sin(F.T*.8+ch.ph)*.035*w}
+ if(rw>=.01){const R=REACT[F.curEmo];if(R){const w=rw*(ch.id==='anna'?.3:1);
+  p.brow+=(R.brow||0)*w;p.eye+=(R.eye||0)*w;p.smile+=(R.smile||0)*w;p.tear=clamp(p.tear+(R.tear||0)*w,0,1.2);p.ly+=(R.ly||0)*w;p.lift+=(R.lift||0)*w}}
+ if(ch.sobv){p.hx+=ch.sobv*.12;p.lean+=ch.sobv*.05;p.y-=ch.sobv*.06;p.eye-=ch.sobv*.2}
+ return p}
+function faceOf(ch,p){const c=p||ch.c;let lip=0,shape=0;
  if(ch.speak){const s=Math.abs(Math.sin(ch.lipT*5.4))*(.55+.45*Math.sin(ch.lipT*2.3+1));lip=clamp(.1+s*.6+ch.pulse*.25,0,.95);
-  const bb=RENDER&&SC[F.si].beats[F.bi];if(bb&&bb.env){const e=bb.env[Math.min(bb.env.length-1,Math.floor(F.bt*30))]||0;lip=clamp(e*.95,0,.95)}}
- return{eye:c.eye,lx:c.lx,ly:c.ly,brow:c.brow,lift:c.lift,smile:c.smile,tear:c.tear,blush:c.blush,open:Math.max(c.open,lip)}}
+  const bb=RENDER&&SC[F.si].beats[F.bi];if(bb&&bb.env){const e=bb.env[Math.min(bb.env.length-1,Math.floor(F.bt*30))]||0;lip=clamp(e*.95,0,.95)}
+  shape=((ch.syl||0)*7+3)%3}
+ const tr=(c.trem||0)*Math.abs(Math.sin(F.T*26+ch.ph))*.12;
+ return{eye:c.eye,lx:c.lx,ly:c.ly,brow:c.brow,lift:c.lift,smile:c.smile,tear:c.tear,blush:c.blush,skew:c.skew||0,shape:lip>.07?shape:0,open:Math.max(c.open,lip+(lip>.07||c.trem?tr:0))}}
 function paintFace(ch,f){
  const g=ch.g;g.clearRect(0,0,256,256);
  const ey=116,exs=[82,174];
@@ -271,13 +317,13 @@ function paintFace(ch,f){
    g.strokeStyle=gr;g.lineWidth=10;g.beginPath();g.moveTo(x,y0);g.lineTo(x+(i?3:-3),y0+len);g.stroke();
    const dy=((tt*55+i*37)%(len+10));g.fillStyle='rgba(210,236,255,'+(.85*f.tear)+')';g.beginPath();g.ellipse(x+(i?3:-3)*dy/len,y0+dy,6.5,8.5,0,0,7);g.fill()}}
  g.strokeStyle='#241a14';g.lineWidth=11;
- const by=74-f.lift*16,iy=f.brow*20;
+ const by=74-f.lift*16,iy=f.brow*20,sk=f.skew*13;
  g.beginPath();g.moveTo(50,by-iy*.25);g.lineTo(114,by+iy);g.stroke();
- g.beginPath();g.moveTo(142,by+iy);g.lineTo(206,by-iy*.25);g.stroke();
- const mx=128,my=178,w=30+f.open*6,sm=f.smile;
+ g.beginPath();g.moveTo(142,by+iy-sk);g.lineTo(206,by-iy*.25-sk);g.stroke();
+ const SH=[[1,1],[.68,1.18],[1.16,.74]][f.shape||0],mx=128,my=178,w=(30+f.open*6)*SH[0],sm=f.smile;
  if(f.open<.07){g.strokeStyle='#4a1f1f';g.lineWidth=9;g.beginPath();g.moveTo(mx-w,my-sm*7);g.quadraticCurveTo(mx,my+sm*26,mx+w,my-sm*7);g.stroke()}
- else{const h=f.open*50;g.fillStyle='#5a1822';g.beginPath();g.moveTo(mx-w,my-sm*7);g.quadraticCurveTo(mx,my+sm*14,mx+w,my-sm*7);g.quadraticCurveTo(mx,my+h*1.7+8,mx-w,my-sm*7);g.closePath();g.fill();
-  if(f.open>.28){g.fillStyle='#e8737f';g.beginPath();g.ellipse(mx,my+h*.78,w*.5,h*.24,0,0,7);g.fill()}
+ else{const h=f.open*50*SH[1];g.fillStyle='#5a1822';g.beginPath();g.moveTo(mx-w,my-sm*7);g.quadraticCurveTo(mx,my+sm*14,mx+w,my-sm*7);g.quadraticCurveTo(mx,my+h*1.7+8,mx-w,my-sm*7);g.closePath();g.fill();
+  if(f.open>.28&&!f.shape){g.fillStyle='#e8737f';g.beginPath();g.ellipse(mx,my+h*.78,w*.5,h*.24,0,0,7);g.fill()}
   g.fillStyle='#f4f0ec';g.beginPath();g.moveTo(mx-w*.82,my-sm*5+1);g.quadraticCurveTo(mx,my+sm*12+1,mx+w*.82,my-sm*5+1);g.lineTo(mx+w*.7,my-sm*5+9);g.quadraticCurveTo(mx,my+sm*12+9,mx-w*.7,my-sm*5+9);g.closePath();g.fill()}
  upTex(ch.tex,ch.cvs);
 }
@@ -288,7 +334,7 @@ function hair(hm,D){const c=D.hair,P=(x,y,z,sx,sy,sz,col)=>add(CUBE,M.mul(hm,M.T
   case'quiff':P(0,1.48,0,1.6,.38,1.6);P(0,1.84,.35,1.1,.5,.8);P(0,.95,-.74,1.6,1.1,.3);break;
   case'cap':P(0,1.6,0,1.66,.62,1.66,D.cap);P(0,1.4,.95,1.3,.12,.9,D.cap);P(0,1.0,-.74,1.6,.7,.3);break}}
 function drawChar(ch){
- const D=ch.d,p=ch.c,f=faceOf(ch),br=1+Math.sin(F.T*1.9+ch.ph)*.012;
+ const D=ch.d,p=emoApply(ch),f=faceOf(ch,p),br=1+Math.sin(F.T*1.9+ch.ph)*.012;
  const root=M.mul(M.T(p.x,p.y,p.z),M.RY(p.yaw));
  const tm=M.mul(root,M.mul(M.RX(p.lean),M.RY(p.twist)));
  const pt=(m,x,y,z)=>M.mul(m,M.T(x,y,z));
@@ -510,6 +556,7 @@ SC[1]={mood:'sad',dens:1,mel:.3,vol:.5,rain:0,env:ENVS.day,
  init(){show(['mark','anna','josh']);BQ.on=true;BQ.drop=false;const m=C.mark,a=C.anna,j=C.josh;
   pose(m,stand({x:15,z:.8,yaw:-Math.PI/2}));pose(a,stand({x:-2.4,z:.8,yaw:Math.PI/2}));pose(j,stand({x:1,z:.8,yaw:-Math.PI/2}));snap(m);snap(a);snap(j);m.walk=0},
  upd(dt){const b=Math.max(F.bi,0),bt=F.bt,m=C.mark,a=C.anna,j=C.josh,T=F.T;
+  if(BQ.on&&BQ.drop){BQ.vy-=.06;BQ.y+=BQ.vy*.5;if(BQ.y<.3){BQ.y=.3;BQ.vy=0}}
   pose(m,stand({z:.8,yaw:-.6}));pose(a,stand({z:.8}));pose(j,stand({z:.8}));
   if(b===0){const x=Math.max(7.5,15-4.4*bt);m.t.x=x;m.t.yaw=-Math.PI/2;
    if(x>7.5){m.walk+=dt*4.4*1.26;walkAnim(m,m.walk);ex(m,'hap',{smile:.9})}else{ex(m,'shk',{open:.15});m.t.yaw=-.6}
@@ -546,7 +593,7 @@ SC[1]={mood:'sad',dens:1,mel:.3,vol:.5,rain:0,env:ENVS.day,
   bench(-14,-4.2,0);bench(13,-4.2,0);lamp(-8,-3.5,false);lamp(10.5,-3.5,false);
   const r=rng(8);for(let i=0;i<26;i++)bx(-18+r()*40,.35,-4.5+r()*1.2,.6,.7,.6,['#ff7aa8','#ffd166','#ffffff','#b48cff'][i%4]);
   bx(0,-1,-85,320,22,10,'#4a7f55');clouds(5,9,28,-70,'#ffffff',.5);
-  if(BQ.on){if(!BQ.drop){const h=C.mark.j.h1;bouquet(h[0],h[1]+.1,h[2],0)}else{BQ.vy-=.06;BQ.y+=BQ.vy*.5;if(BQ.y<.3){BQ.y=.3;BQ.vy=0}bouquet(BQ.x,BQ.y,BQ.z,.9)}}}
+  if(BQ.on){if(!BQ.drop){const h=C.mark.j.h1;bouquet(h[0],h[1]+.1,h[2],0)}else{bouquet(BQ.x,BQ.y,BQ.z,.9)}}}
 };
 /* 3 — Ang pag-iwan */
 SC[2]={mood:'drama',dens:1.1,mel:.35,vol:.55,rain:1,rainSnd:1,env:ENVS.rain,
@@ -678,6 +725,12 @@ SC[5]={mood:'hope',dens:.9,mel:.45,vol:.55,rain:0,rainSnd:0,env:ENVS.sun,
   const r=rng(6);for(let i=0;i<60;i++)bx((r()<.5?-1:1)*(5+r()*3.6),.3,12-r()*100,.6,.6,.6,['#ff7aa8','#ffd166','#ffffff','#b48cff'][i%4]);
   bx(0,-1,-110,340,26,10,'#4a8a5a');clouds(8,10,30,-80,'#ffffff',.6)}
 };
+
+/* ===== how each line is felt: drives the voice (film.py) and the face (emoApply) ===== */
+const EMO_MAP={'0_1':'hurt','0_2':'cold','0_3':'plead','0_4':'snap','1_1':'shock','1_2':'cold','1_3':'sorry','1_4':'accuse','1_5':'snap',
+ '2_1':'plead','2_2':'tired','2_3':'grief','2_4':'cold','2_5':'grief','3_1':'calm','3_2':'hurt','3_3':'gentle','3_4':'hurt','3_5':'firm',
+ '4_1':'bittersweet','4_2':'bittersweet','4_4':'grief','5_1':'warm','5_2':'hope','5_3':'cheer','5_4':'hope'};
+SC.forEach((S,si)=>S.beats.forEach((b,bi)=>{const e=EMO_MAP[si+'_'+bi];if(e)b.emo=e}));
 /* ===== render ===== */
 function render(){
  const S=SC[F.si],W=cv.width,H=cv.height;if(!W)return;
@@ -716,6 +769,7 @@ function setSub(who,text,cls,col){
 }
 function startScene(i){
  F.si=i;F.bi=-1;F.st=0;F.bt=0;const S=SC[i];if(RENDER)Math.random=mkRng(100+i);
+ for(const k in C){const ch=C[k];Object.assign(ch.t,P0);Object.assign(ch.c,P0);ch.ew=ch.rw=ch.sobv=ch.emA=0}F.curEmo='';
  ENV=S.env;if(S.init)S.init();
  F.rainT=S.rain||0;setRain(S.rainSnd||0);
  MU.mood=S.mood;MU.dens=S.dens;MU.mel=S.mel;MU.vol=S.vol;MU.on=true;
@@ -727,8 +781,8 @@ function nextBeat(){
  if(F.bi>=S.beats.length){F.bi=S.beats.length-1;endScene();return}
  F.bt=0;F.gap=0;F.lineDone=false;
  const b=S.beats[F.bi];
- if(b.who){setSub(DEF[b.who].tag,b.t,'',DEF[b.who].col);F.speaking=true;speakLine(b);
-  if(RENDER){const key=F.si+'_'+F.bi,Li=LINES[key];if(Li){b.est=Li.dur+.1;b.env=Li.env}if(RAUD)playVoice(key)}}
+ if(b.who){F.curEmo=b.emo||'';F.curWho=b.who;b.snI=0;setSub(DEF[b.who].tag,b.t,'',DEF[b.who].col);F.speaking=true;speakLine(b);
+  if(RENDER){const key=F.si+'_'+F.bi,Li=LINES[key];if(Li){b.est=Li.dur+.1;b.env=Li.env;b.sn=Li.sn||[]}if(RAUD)playVoice(key)}}
  else if(b.msg){setSub('Anna · mensahe',b.msg,'msg',DEF.anna.col);F.speaking=false}
  else{setSub('','');F.speaking=false}
  if(b.on)b.on();
@@ -759,6 +813,7 @@ function tick(dt){
  }else if(F.state==='idle'){F.st+=dt;F.bt+=dt}
  if(F.state!=='end')SC[F.si].upd(dt);
  stepChars(dt);musicTick();
+ if(F.state==='play'){const b=SC[F.si].beats[F.bi];if(b&&b.who&&b.sn&&b.snI<b.sn.length&&F.bt>=b.sn[b.snI]){b.snI++;sfx.sniff();const ch=C[b.who];if(ch)ch.sobv=1}}
 }
 const barW=[0,0,0,0,0,0];
 function updateUI(){
@@ -838,8 +893,9 @@ window.__render={
  async init(){
   try{await Promise.race([Promise.all([document.fonts.load('800 40px Poppins'),document.fonts.load('italic 700 40px "Playfair Display"')]),new Promise(r=>setTimeout(r,6000))])}catch(e){}
   await loadLines();return{w:cv.width,h:cv.height}},
- lines(){const out=[];SC.forEach((S,si)=>S.beats.forEach((b,bi)=>{if(b.who)out.push({key:si+'_'+bi,who:b.who,text:b.t,r:b.r||1,p:b.p||1,scene:si})}));return out},
+ lines(){const out=[];SC.forEach((S,si)=>S.beats.forEach((b,bi)=>{if(b.who)out.push({key:si+'_'+bi,who:b.who,text:b.t,r:b.r||1,p:b.p||1,scene:si,emo:b.emo||''})}));return out},
  begin(){renderBegin();return true},
+ skip(n){for(let i=0;i<n&&F.state!=='end';i++)stepOne();return F.T},
  total(){let n=0;while(F.state!=='end'&&n<30*600){stepOne();n++}return n},
  seek(sec){const n=Math.round(sec*30);for(let i=0;i<n&&F.state!=='end';i++)stepOne();render();drawFx(1/30);compose();return{t:+F.T.toFixed(2),si:F.si,bi:F.bi,state:F.state}},
  frame(q){stepOne();render();drawFx(1/30);compose();return{s:F.state,d:OUTC.toDataURL('image/jpeg',q||.92)}},

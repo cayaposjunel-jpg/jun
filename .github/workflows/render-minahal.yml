@@ -1,8 +1,16 @@
 name: Render Minahal Kita (film with Filipino voices)
 
+# full  = the whole video (about 10-25 minutes)
+# audio = only the voices and sound as an MP3 (about 3 minutes), to check how it sounds first
+# A push to the minahal-kita branch makes the audio preview; put [full] in the commit message for the video.
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "full = video, audio = voices and sound only"
+        type: choice
+        options: [full, audio]
+        default: full
       engine:
         description: "Voice engine: auto (edge-tts, then espeak-ng), edge, espeak"
         default: "auto"
@@ -14,6 +22,10 @@ on:
 
 permissions:
   contents: write
+
+env:
+  MODE: ${{ github.event.inputs.mode || (contains(github.event.head_commit.message, '[full]') && 'full' || 'audio') }}
+  ENGINE: ${{ github.event.inputs.engine || 'auto' }}
 
 jobs:
   render:
@@ -36,13 +48,38 @@ jobs:
 
       - name: Python packages and Chromium
         run: |
-          pip install numpy playwright edge-tts
+          pip install -U numpy playwright edge-tts
           playwright install --with-deps chromium
 
-      - name: Render (voices, audio, frames, mux)
-        run: python film.py all --w 1080 --h 1920 --preset veryfast --crf 21 --engine "${{ github.event.inputs.engine || 'auto' }}"
+      - name: Audio preview (voices, music, effects)
+        if: env.MODE == 'audio'
+        run: python film.py preview --engine "$ENGINE"
+
+      - name: Keep the audio as a run artifact
+        if: env.MODE == 'audio'
+        uses: actions/upload-artifact@v4
+        with:
+          name: minahal_audio
+          path: |
+            minahal/out/audio_preview.mp3
+            minahal/build/lines.json
+          if-no-files-found: error
+
+      - name: Publish the audio preview
+        if: env.MODE == 'audio'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "minahal-audio-${{ github.run_number }}" out/audio_preview.mp3 --prerelease \
+            --title "Minahal kita audio preview (run ${{ github.run_number }})" \
+            --notes "Voices (edge-tts or espeak-ng), music and sound effects only, no picture."
+
+      - name: Render the video (voices, audio, frames, mux)
+        if: env.MODE == 'full'
+        run: python film.py all --w 1080 --h 1920 --preset veryfast --crf 21 --jobs 4 --engine "$ENGINE"
 
       - name: Keep the video as a run artifact
+        if: env.MODE == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: minahal_kita
@@ -52,6 +89,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish a release with the video
+        if: env.MODE == 'full'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
