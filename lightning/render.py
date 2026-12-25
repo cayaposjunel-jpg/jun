@@ -943,7 +943,18 @@ def scene6(t):
 SCENES = [(0, scene1), (8, scene2), (18, scene3), (29, scene4), (40, scene5), (51, scene6)]
 
 
+INTRO = 2.5
+
+
 def frame(t):
+    if t < INTRO:
+        return cover(t)
+    if t < INTRO + .4:  # fade from the hook into the field
+        return Image.blend(cover(t), story(t), ease((t - INTRO) / .4))
+    return story(t)
+
+
+def story(t):
     i = max(k for k, (s, _) in enumerate(SCENES) if s <= t)
     start, fn = SCENES[i]
     img = fn(t - start)
@@ -962,25 +973,25 @@ def frame(t):
 
 
 # --------------------------------------------------------------- cover
-def cover():
-    """Thumbnail: storm, bolt and X-ray body, title kept inside the 4:5 grid crop."""
-    t = 6.2
-    img = sky(t, .15)
-    img = bolt(img, (40, -5), (14, 300), 12, .7)
-    img = bolt(img, (232, -5), (262, 320), 31, .7)
+def cover(a=0.0):
+    """Hook card (also the thumbnail), animated by a = seconds. Full title from the first frame."""
+    t = 6.2 + a
+    flick = max(0, math.sin(a * 11)) ** 8
+    img = sky(t, .15 + .6 * flick)
+    img = bolt(img, (40, -5), (14, 300), 12 + int(a * 10), .7)
+    img = bolt(img, (232, -5), (262, 320), 31 + int(a * 10), .7)
     d = ImageDraw.Draw(img)
     grass(d, t, .2, HORIZON, H)
-    xray = body(2.0)
+    xray = body_current(body(2.0 + a), 2.0 + a)
     mask = Image.new("L", (W, H))
     silhouette(ImageDraw.Draw(mask), 255, 255)
-    xray = body_current(xray, 2.0)
-    size = (int(W * .82), int(H * .82))
-    img.paste(xray.resize(size, Image.NEAREST), ((W - size[0]) // 2, 104), mask.resize(size, Image.NEAREST))
-    img = bolt(img, (150, -5), (136, 134), 7, 1.3)
+    size = (int(W * .76), int(H * .76))
+    img.paste(xray.resize(size, Image.NEAREST), ((W - size[0]) // 2, 140), mask.resize(size, Image.NEAREST))
+    img = bolt(img, (150, -5), (136, 162), 7 + int(a * 12), 1.3)
     rain(ImageDraw.Draw(img), t, .1, .6)
-    text(img, "STRUCK BY LIGHTNING", 66, 21, (255, 224, 90))
-    text(img, "WHAT HAPPENS INSIDE YOUR BODY?", 374, 19)
-    return img.resize((W * SCALE, H * SCALE), Image.NEAREST)
+    text(img, "WHAT HAPPENS IF LIGHTNING STRIKES YOU?", 70, 23, (255, 224, 90), 230)
+    text(img, "SEE INSIDE YOUR BODY", 392, 16)
+    return camera(img, 1 + .04 * a, 135, 200).resize((W * SCALE, H * SCALE), Image.NEAREST)
 
 
 # --------------------------------------------------------------- sound
@@ -1047,7 +1058,8 @@ def build_audio(path):
     for at, d, g in ((0, 8.6, .32), (40, 6.4, .24)):
         add(band(noise(d), 1500, 9000) * env(d, [(0, .6), (.3, 1), (d - .5, 1), (d, 0)]), at, g, -.15)
         add(band(noise(d), 150, 700) * (.6 + .4 * np.sin(T(d) * 2.1)), at, g * .8, .15)
-    thunder(.2, 3.5, .45)
+    crack(.05, .75)
+    zap(.1, 1.2, .25)
     thunder(1.75, 3, .5)
     thunder(3.45, 2.5, .4)
     crack(5.6, 1.0)
