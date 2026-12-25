@@ -961,6 +961,28 @@ def frame(t):
     return img.resize((W * SCALE, H * SCALE), Image.NEAREST)
 
 
+# --------------------------------------------------------------- cover
+def cover():
+    """Thumbnail: storm, bolt and X-ray body, title kept inside the 4:5 grid crop."""
+    t = 6.2
+    img = sky(t, .15)
+    img = bolt(img, (40, -5), (14, 300), 12, .7)
+    img = bolt(img, (232, -5), (262, 320), 31, .7)
+    d = ImageDraw.Draw(img)
+    grass(d, t, .2, HORIZON, H)
+    xray = body(2.0)
+    mask = Image.new("L", (W, H))
+    silhouette(ImageDraw.Draw(mask), 255, 255)
+    xray = body_current(xray, 2.0)
+    size = (int(W * .82), int(H * .82))
+    img.paste(xray.resize(size, Image.NEAREST), ((W - size[0]) // 2, 104), mask.resize(size, Image.NEAREST))
+    img = bolt(img, (150, -5), (136, 134), 7, 1.3)
+    rain(ImageDraw.Draw(img), t, .1, .6)
+    text(img, "STRUCK BY LIGHTNING", 66, 21, (255, 224, 90))
+    text(img, "WHAT HAPPENS INSIDE YOUR BODY?", 374, 19)
+    return img.resize((W * SCALE, H * SCALE), Image.NEAREST)
+
+
 # --------------------------------------------------------------- sound
 SR = 44100
 
@@ -1098,6 +1120,9 @@ def render_frame(i):
 def main():
     OUT.mkdir(exist_ok=True)
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if cmd == "cover":
+        cover().save(OUT / "cover.png")
+        return
     if cmd == "still":
         for s in sys.argv[2:]:
             frame(float(s)).save(OUT / f"still_{float(s):05.1f}.png")
