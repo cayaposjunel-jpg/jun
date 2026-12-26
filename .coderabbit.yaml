@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: "car-impact/scenes/**"
+      instructions: |
+        This is a public health-education video. Flag on-screen medical statements
+        that are wrong or overstated, imagery that would count as graphic gore, and
+        anything that would encourage risky behaviour around traffic.
+    - path: "car-impact/audio.py"
+      instructions: |
+        Sound effects tied to something on screen should take their times from
+        car-impact/timeline.py so that picture and sound stay in sync.
+    - path: ".github/workflows/**"
+      instructions: |
+        Flag permissions broader than a job needs, and any step that can publish
+        a release from a pull request.
