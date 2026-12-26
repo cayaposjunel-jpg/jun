@@ -5,7 +5,8 @@ import numpy as np
 from scipy import signal
 
 from timeline import (AMBULANCE_STOPS, BLEED, BRAIN_HITS, CLOSEUP_START, DISRUPTION, DOORS_CLOSE, DURATION,
-                      ER_OPEN, FINAL_HIT, FRACTURE, IMPACT, JOLT, LANDED, MASK_ON, NERVE_VIEW, NEURON_VIEW)
+                      ER_OPEN, FINAL_HIT, FIRST_BEEP, FRACTURE, GLASS_LANDS, HR_ER, HR_STREET, IMPACT, JOLT, LANDED,
+                      MASK_ON, MONITOR_START, NERVE_VIEW, NEURON_VIEW)
 
 SR = 44100
 RNG = np.random.default_rng(7)
@@ -163,8 +164,8 @@ def scene1(m):
     for f in (212, 347, 589):   # sheet metal
         m.add(IMPACT + 0.01, note(f, 0.5, 0.002, 9, 0.8), 0.13, 0.3)
     m.add(IMPACT, glass(0.8, 40), 0.25, 0.3)
-    m.add(5.95, glass(1.2, 90), 0.30, 0.4)
-    m.add(5.95, thump(95, 0.4, 0.8), 0.45, 0.3)
+    m.add(GLASS_LANDS, glass(1.2, 90), 0.30, 0.4)
+    m.add(GLASS_LANDS, thump(95, 0.4, 0.8), 0.45, 0.3)
     m.add(LANDED, thump(58, 0.5, 0.6), 0.6, -0.3)
     seconds = 8.0 - IMPACT - 0.3
     t = _t(seconds)
@@ -261,12 +262,12 @@ def scene5(m):
         m.add(at - 0.07, beep(1450, 0.05), 0.07, 0.5)
         m.add(at, _radio(seconds), 0.11, 0.5)
         m.add(at + seconds + 0.02, beep(1150, 0.05), 0.07, 0.5)
-    at = MASK_ON - 0.6   # the monitor starts as the checks begin
-    while at < 50.9:
-        m.add(at, beep(1046), 0.085, -0.2)
-        at += 60 / 116
+    # the monitor starts as the checks begin, then changes to the emergency room rate
+    for first, last, rate in ((MONITOR_START, ER_OPEN, HR_STREET), (ER_OPEN, 50.9, HR_ER)):
+        for at in np.arange(first, last, 60 / rate):
+            m.add(at, beep(1046), 0.085, -0.2)
     hiss = _filter(_noise(2.8), "highpass", 3500)
-    m.add(44.6, _fade(hiss * (0.55 + 0.45 * np.sin(2 * np.pi * 0.7 * _t(2.8))), 0.2, 0.4), 0.045)
+    m.add(MASK_ON, _fade(hiss * (0.55 + 0.45 * np.sin(2 * np.pi * 0.7 * _t(2.8))), 0.2, 0.4), 0.045)
     m.add(DOORS_CLOSE, thump(105, 0.35, 1.5), 0.6, 0.1)
     m.add(DOORS_CLOSE + 0.07, thump(140, 0.2, 1.5), 0.4, 0.1)
     m.add(DOORS_CLOSE + 0.1, _siren(ER_OPEN - DOORS_CLOSE), 0.10, 0.5)
@@ -276,7 +277,7 @@ def scene5(m):
 def scene6(m):
     heartbeat(m, 51.1, 59.4, 60, 0.55)
     for i in range(8):
-        m.add(51.6 + i, beep(988), 0.05, 0.35)
+        m.add(FIRST_BEEP + i, beep(988), 0.05, 0.35)
     chords = [(51.0, (220.0, 261.6, 329.6)), (52.8, (174.6, 220.0, 261.6)), (54.6, (196.0, 261.6, 329.6)),
               (FINAL_HIT, (261.6, 329.6, 392.0, 523.3))]
     for i, (at, notes) in enumerate(chords):

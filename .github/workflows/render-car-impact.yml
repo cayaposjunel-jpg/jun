@@ -60,7 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "car-impact-${{ github.run_number }}" car_impact.mp4 \
+          gh release create "car-impact-${{ github.run_number }}-${{ github.run_attempt }}" car_impact.mp4 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Hit by a car: what happens to your body (run ${{ github.run_number }})" \
             --notes "Rendered by GitHub Actions from car-impact/. 1080x1920, 60s, 30fps."

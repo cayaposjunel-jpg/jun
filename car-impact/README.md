@@ -28,8 +28,8 @@ python render.py all                 # out/car_impact.mp4, a few minutes
 ```
 
 On GitHub, the "Render car-impact video" workflow renders it on every pull request that touches
-these files (download it from the run's artifacts). After a merge to `main`, or a manual run,
-it also publishes the video as a release.
+these files (download it from the run's artifacts). After a merge to `main`, or a manual run
+from `main`, it also publishes the video as a release. Runs on other branches only upload the artifact.
 
 ## Content notes
 

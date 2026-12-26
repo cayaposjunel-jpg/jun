@@ -6,7 +6,7 @@ from PIL import ImageDraw
 from engine import anatomy as A
 from engine import font, hospital, medical
 from engine.core import W, Cam, ease_out, glow, keys, pulse, rgb, shake, smooth, tint, vignette
-from timeline import FINAL_HIT
+from timeline import FINAL_HIT, FIRST_BEEP
 
 START = 51.0
 
@@ -49,7 +49,7 @@ def render(t):
             k = ease_out((v - i * 0.12) / 0.3)
             if k > 0:
                 font.text(img, W / 2 + (1 - k) * 30, 24 + i * 25, words, colour, 3, alpha=k)
-        medical.ecg(img, 20, 606, 320, t, amp=20, bps=1.1)
+        medical.ecg(img, 20, 606, 320, t, 1.0, FIRST_BEEP, amp=20)
         img = shake(img, t, 5 * pulse(t, FINAL_HIT, 0.02, 0.4))
 
     vignette(img, 0.4)

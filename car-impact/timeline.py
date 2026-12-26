@@ -17,6 +17,7 @@ SCENES = [
 CLOSEUP_START = 3.2   # cut to the face, tyres start to screech
 SIDE_START = 4.3      # cut to the side view
 IMPACT = 5.0          # bumper contact: music stops here
+GLASS_LANDS = 5.95    # second burst of glass
 LANDED = 7.4          # body on the road
 
 # Scene 2 beats
@@ -35,8 +36,12 @@ NERVE_VIEW = 37.5
 # Scene 5 beats
 AMBULANCE_STOPS = 41.8
 MASK_ON = 44.6
+MONITOR_START = 44.0  # first monitor beep
+HR_STREET = 118       # beats per minute on screen and in the beeps
+HR_ER = 112
 DOORS_CLOSE = 48.8
 ER_OPEN = 49.3
 
 # Scene 6 beats
+FIRST_BEEP = 51.6     # then once a second
 FINAL_HIT = 56.4

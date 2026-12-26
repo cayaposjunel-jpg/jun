@@ -34,12 +34,12 @@ def background(t, top="#04081a", mid="#0c1c42", bottom="#060a1e"):
     return img
 
 
-def ecg(dst, x0, y, width, t, color="#4dff9a", bps=1.7, amp=22):
-    """A scrolling heart-monitor trace."""
+def ecg(dst, x0, y, width, t, bps, beat0, color="#4dff9a", amp=22):
+    """A scrolling heart-monitor trace: a spike reaches the right edge at beat0, then bps times a second."""
     d = ImageDraw.Draw(dst)
     pts = []
     for i in range(width):
-        u = ((i / 90.0) + t * bps * 0.55) % 1.0
+        u = ((i - (width - 1)) / 90.0 + (t - beat0) * bps + 0.28) % 1.0
         v = 0.0
         if 0.10 < u < 0.18:
             v = 0.16 * math.sin((u - 0.10) / 0.08 * math.pi)

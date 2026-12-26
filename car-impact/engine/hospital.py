@@ -5,6 +5,7 @@ from functools import lru_cache
 from . import characters as ch
 from . import font, medical
 from .core import H, W, Shape, flat, glow, gradient, line, noise, paste, poly, rect, rgb, volume
+from timeline import ER_OPEN, HR_ER
 
 SCRUBS = ["#0c1c48", "#16357a", "#2355b4", "#3b7fe0", "#7ab4f8"]
 
@@ -44,8 +45,8 @@ def emergency_room(t, open_k, roll):
     # monitor on its stand
     line(img, [(246, 300), (246, 430)], "#4a5468", 5)
     rect(img, 220, 270, 286, 318, "#141a28")
-    medical.ecg(img, 224, 298, 56, t, amp=13)
-    font.text(img, 253, 274, "HR 112", "#4dff9a", 1, outline=None)
+    medical.ecg(img, 224, 298, 56, t, HR_ER / 60, ER_OPEN, amp=13)
+    font.text(img, 253, 274, f"HR {HR_ER}", "#4dff9a", 1, outline=None)
     # drip
     line(img, [(106, 262), (106, 430)], "#7b8a9c", 3)
     rect(img, 98, 262, 114, 290, "#bfeaf5")

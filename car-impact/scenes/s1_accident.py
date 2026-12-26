@@ -8,7 +8,7 @@ from engine import characters as ch
 from engine import city, font
 from engine.core import (H, W, Shape, clamp, ease_out, flat, glow, gradient, keys, noise, paste, rgb, shake,
                          smooth, spline, tint, vignette, volume)
-from timeline import CLOSEUP_START, IMPACT, LANDED, SIDE_START
+from timeline import CLOSEUP_START, GLASS_LANDS, IMPACT, LANDED, SIDE_START
 
 GROUND = 500
 STAND_X = 215
@@ -213,11 +213,11 @@ def shot_side(t):
     d.line([(318, 424), (318, 300)], fill=rgb("#14122a"), width=4)
     city.traffic_light(img, 318, 262, "red")
     after = t > IMPACT + 0.45
-    for i, (x, tone, direction) in enumerate(((48, ch.MEDIC, 1), (92, ch.CAR_RED, -1))):
+    for i, (x, tone, direction) in enumerate(((36, ch.MEDIC, 1), (108, ch.CAR_RED, -1))):
         phase = 0.0 if after else (t * 1.3 + i * 0.4) % 1
         walker = ch.person_side(phase, hoodie=tone, mood="shock" if after else "neutral")
         walker = _scaled(walker, 0.6)
-        px = x + (0 if after else direction * (t - SIDE_START) * 16)
+        px = x + direction * (min(t, IMPACT + 0.45) - SIDE_START) * 16   # they stop where they are
         if after:
             direction = 1
         if direction < 0:
@@ -272,8 +272,8 @@ def shot_side(t):
                 d.line([px + math.cos(a) * r0, py + math.sin(a) * r0, px + math.cos(a) * r1,
                         py + math.sin(a) * r1], fill=rgb("#fff4b0"), width=3)
             glow(img, px, py, 90 * (1 - age), "#ffffff", 1 - age * 2)
-    if t >= 5.95:
-        _burst(img, cx + 125, cy + 30, (t - 5.95) * 0.7, 300, "#bfeaf5", 40, 150)
+    if t >= GLASS_LANDS:
+        _burst(img, cx + 125, cy + 30, (t - GLASS_LANDS) * 0.7, 300, "#bfeaf5", 40, 150)
 
     img = shake(img, t, 9 * math.exp(-max(0, t - IMPACT) * 4) if t >= IMPACT else 1.5)
     bars = int(46 * smooth(IMPACT, IMPACT + 0.3, t))

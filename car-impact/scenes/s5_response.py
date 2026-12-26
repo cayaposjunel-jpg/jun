@@ -8,7 +8,7 @@ from engine import characters as ch
 from engine import city, font, hospital, medical
 from engine.core import (H, W, Cam, Shape, ease_out, flat, glow, layer, paste, rect, rgb, smooth, tint, vignette,
                          volume)
-from timeline import AMBULANCE_STOPS, DOORS_CLOSE, ER_OPEN, MASK_ON
+from timeline import AMBULANCE_STOPS, DOORS_CLOSE, ER_OPEN, HR_STREET, MASK_ON, MONITOR_START
 
 START = 40.0
 BODY_X, BODY_Y = 104, 488
@@ -81,8 +81,8 @@ def split(t):
     A.organs(low, cam, 1.0, breath=math.sin(t * 3.2), beat=beat, lit=("heart", "lungs"))
     glow(low, *cam.p(224, 312), 34, "#ff1830", 0.55 + 0.45 * math.sin(t * 7))
     rect(low, 0, 244, W, 320, "#040a14")
-    medical.ecg(low, 10, 292, 230, t, amp=30)
-    font.text(low, 300, 254, "HR 118", "#4dff9a", 2)
+    medical.ecg(low, 10, 292, 230, t, HR_STREET / 60, MONITOR_START, amp=30)
+    font.text(low, 300, 254, f"HR {HR_STREET}", "#4dff9a", 2)
     font.text(low, 300, 276, "SPO2 91", "#7fe7ff", 2)
     font.label(low, cam.p(160, 220), (42, 40), "LUNGS", t - START - 4.3, scale=2)
     font.label(low, cam.p(200, 262), (318, 56), "HEART", t - START - 4.5, scale=2)
@@ -102,10 +102,10 @@ def loading(t):
     big = amb.resize((390, 225), Image.NEAREST)
     bx = int(ax)
     paste(img, big, bx, 500 - 210)
-    roll = smooth(7.55 - 0.0, 8.35, u)
+    roll = smooth(7.55, 8.42, u)
     if u < DOORS_CLOSE - START - 0.3:
         over = layer()
-        sx = 20 + 150 * roll
+        sx = 20 + 270 * roll   # ends fully hidden inside the ambulance
         ch.stretcher(over, sx, 428 - 6 * roll, w=112)
         medic = ch.paramedic(walk=(t * 2.0) % 1 if roll < 1 else 0, facing=1, bag=False, hands=(0.3, 0.2))
         paste(over, medic, sx - 118, 348)
