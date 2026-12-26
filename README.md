@@ -26,3 +26,7 @@ AudioLDM2, FoleyCrafter, AudioCraft, Stable Audio Open
 Blender animation, Mixamo animations, Three.js 3D character animation, LivePortrait
 
 Piper TTS, Coqui XTTS, OpenVoice, GPT-SoVITS
+
+## What happens when you get hit by a car? (60s, 9:16)
+
+A pixel-art health explainer, drawn in code. See [car-impact/README.md](car-impact/README.md).
