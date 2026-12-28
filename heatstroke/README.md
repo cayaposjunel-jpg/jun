@@ -9,3 +9,4 @@ effects are generated in code. No voices.
 - `art.py` scenes, captions and timing
 - `audio.py` score and sound effects
 - `render.py` frames + audio to MP4
+- `cover.py` draws the cover image, `cover.png`
