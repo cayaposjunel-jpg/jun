@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: "heatstroke/scenes/**"
+      instructions: |
+        This is a public health-education video about heatstroke. Flag on-screen
+        medical statements that are wrong or overstated, anything that implies
+        recovery is guaranteed, and imagery that would count as graphic gore.
+    - path: "heatstroke/audio.py"
+      instructions: |
+        The sound track must hold no voices, speech or singing. Sound effects tied to
+        something on screen should take their times from heatstroke/timeline.py so
+        that picture and sound stay in sync.
+    - path: ".github/workflows/**"
+      instructions: |
+        Flag permissions broader than a job needs, and any step that can publish
+        a release from a pull request.
