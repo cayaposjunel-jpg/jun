@@ -7,6 +7,7 @@ model files are downloaded once from the kokoro-onnx GitHub release.
 import hashlib
 import os
 import pathlib
+import shutil
 import urllib.request
 import wave
 
@@ -52,7 +53,8 @@ def fetch_models():
             continue
         print("downloading", name, flush=True)
         part = path.with_suffix(path.suffix + ".part")
-        urllib.request.urlretrieve(RELEASE + name, part)
+        with urllib.request.urlopen(RELEASE + name, timeout=60) as resp, open(part, "wb") as out:
+            shutil.copyfileobj(resp, out)
         if _sha256(part) != digest:
             part.unlink()
             raise RuntimeError(f"checksum mismatch for {name}")
@@ -383,6 +385,9 @@ def rain(d):
 
 def effects():
     s = np.zeros((N, 2))
+    # cover: a soft hit, then a whoosh into the calm island
+    add(s, taiko(1.4, 0.65), 0.0, 0.4)
+    add(s, whoosh(0.7), 0.15, 0.2)
     # 1: birds, the ground starts to shake, rocks crack
     birds(s, 0.1, 3.4, 9, 0.11)
     birds(s, 3.4, 4.6, 8, 0.07)

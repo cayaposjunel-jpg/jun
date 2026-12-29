@@ -42,7 +42,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: volcano_video
-          path: volcano/out/*.mp4
+          path: |
+            volcano/out/*.mp4
+            volcano/out/cover.jpg
           if-no-files-found: error
 
   release:
@@ -60,7 +62,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "volcano-${{ github.run_number }}" ./*.mp4 \
+          gh release create "volcano-${{ github.run_number }}" ./*.mp4 ./cover.jpg \
             --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
             --title "What happens when a volcano erupts? (run ${{ github.run_number }})" \
             --notes "Rendered by GitHub Actions from volcano/. 60 s, 9:16, narrated."

@@ -377,7 +377,7 @@ def lava_bombs(img, t):
             disk(img, px, py, 1.6, c("#ffc040"))
 
 
-def scene_4(t):
+def scene_4(t, boat=True):
     t = max(t, -0.05)
 
     def extras(img):
@@ -398,7 +398,8 @@ def scene_4(t):
 
     img = isl.base_scene(t, "eruption", extras=extras)
     img = isl.reflect_sea(img, t, "eruption")
-    isl.boat(img, 118 + t * 2, 505, t * 2.5)
+    if boat:
+        isl.boat(img, 118 + t * 2, 505, t * 2.5)
     isl.shore(img, t, "eruption")
     isl.village(img, t)
     for i in range(11):

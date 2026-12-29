@@ -22,11 +22,14 @@ videos are attached to the run as an artifact; runs on `main` also publish a Rel
 Locally (Python 3.12+ and ffmpeg):
 
     pip install -r volcano/requirements.txt
-    python volcano/render.py all                   # out/volcano_4k.mp4
-    python volcano/render.py video --height 1920   # out/volcano_1080p.mp4
+    python volcano/render.py all                   # volcano/out/volcano_4k.mp4
+    python volcano/render.py video --height 1920   # volcano/out/volcano_1080p.mp4
     python volcano/render.py still 1 22 58.8       # preview frames
 
 `--no-captions` hides the on-screen narration text.
+
+The thumbnail is `volcano/out/cover.jpg`. It is also embedded in each video, and
+the video opens on it for the first half second.
 
 ## Narrator
 

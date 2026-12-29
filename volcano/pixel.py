@@ -209,14 +209,18 @@ def camera(img, zoom=1.0, cx=None, cy=None, w=W, h=H):
 
 
 def push(top, bottom, k):
-    """Camera move: `top` leaves upward while `bottom` comes in from below."""
-    over = 110  # rows shared by both pictures, dithered together
+    """Camera move: `top` leaves upward while `bottom` comes in from below.
+
+    k=0 gives exactly `top` and k=1 exactly `bottom`; in between they share a
+    dithered band that opens and closes again, so there is no hard seam.
+    """
+    over = 110 * math.sin(math.pi * min(1.0, max(0.0, k)))  # shared rows
     off = k * (H - over)
-    rows = np.arange(H, dtype=np.float32) + off
-    mix = np.clip((rows - (H - over)) / over, 0, 1)[:, None] + bayer() * 0.5
-    a = top[np.clip(rows, 0, H - 1).astype(int)]
-    b = bottom[np.clip(rows - (H - over), 0, H - 1).astype(int)]
-    return np.where((mix > 0.5)[..., None], b, a)
+    rows = np.arange(H, dtype=np.float32)
+    mix = np.clip((rows - (H - over - off) + 0.5) / max(over, 1e-3), 0, 1)
+    a = top[np.clip(rows + off, 0, H - 1).astype(int)]
+    b = bottom[np.clip(rows - (H - over - off), 0, H - 1).astype(int)]
+    return np.where((mix[:, None] > 0.5 + bayer())[..., None], b, a)
 
 
 def shake(img, t, amount):

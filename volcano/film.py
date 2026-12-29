@@ -2,7 +2,7 @@
 import numpy as np
 
 from pixel import H, W, bayer, c, grid, puff, push, smooth, text, text_width
-from scenes import DURATION, SCENES, rand
+from scenes import DURATION, SCENES, rand, scene_4
 
 FPS = 30
 
@@ -17,8 +17,8 @@ NARRATION = [
      ["AS MAGMA RISES,|THE PRESSURE DROPS.", "GAS ESCAPES INTO|BUBBLES THAT SWELL,", "PUSHING IT UPWARD,|FASTER."]),
     (22.0, "Then, it erupts! Expanding gas shatters the magma, blasting ash, rock and glowing lava high into the sky.",
      ["THEN, IT ERUPTS!", "EXPANDING GAS|SHATTERS THE MAGMA,", "BLASTING ASH, ROCK|AND GLOWING LAVA|HIGH INTO THE SKY."]),
-    (30.6, "Lava pours down the slopes, burning forests and burying land. Where it meets water, it hisses into steam.",
-     ["LAVA POURS DOWN|THE SLOPES,", "BURNING FORESTS|AND BURYING LAND.", "WHERE IT MEETS WATER,|IT HISSES INTO STEAM."]),
+    (30.6, "Lava pours down the slopes, burning forests and burying land. Where it meets the sea, the water boils into steam.",
+     ["LAVA POURS DOWN|THE SLOPES,", "BURNING FORESTS|AND BURYING LAND.", "WHERE IT MEETS THE SEA,|THE WATER BOILS|INTO STEAM."]),
     (39.5, "Ash spreads on the wind. It is not soot, but tiny shards of rock and glass, darkening the sky and covering everything.",
      ["ASH SPREADS ON|THE WIND.", "IT IS NOT SOOT, BUT|TINY SHARDS OF|ROCK AND GLASS,", "DARKENING THE SKY AND|COVERING EVERYTHING."]),
     (48.8, "At last, the eruption calms. The lava cools and hardens into brand new rock.",
@@ -95,6 +95,25 @@ CAPTION_LENGTHS = [5.8, 6.1, 6.3, 7.0, 6.4, 7.5, 4.7, 4.1]
 _BAYER = None
 
 
+COVER_HOLD, COVER_END = 0.4, 0.75  # the film opens on its thumbnail, then dissolves
+
+
+def cover_art(t=0.0):
+    """The thumbnail: the eruption with a big title. Animated, so it can open the film.
+
+    Text stays inside the middle 3:4 of the frame, which profile grids keep.
+    """
+    img = np.array(scene_4(5.0 + t, boat=False), np.float32)
+    rows = np.arange(H, dtype=np.float32)
+    for mid, half in ((120, 74), (500, 66)):  # soft shade behind each block of text
+        shade = np.clip(1.5 - 1.5 * np.abs(rows - mid) / half, 0, 1) * 0.62
+        img *= (1 - shade)[:, None, None]
+    text(img, "WHAT HAPPENS", W / 2, 84, 4)
+    text(img, "WHEN A VOLCANO", W / 2, 124, 3)
+    text(img, "ERUPTS?", W / 2, 474, 7, c("#ffd23a"))
+    return img
+
+
 def frame(t, captions=True):
     """The finished 360x640 uint8 RGB frame at time t."""
     global _BAYER
@@ -107,6 +126,9 @@ def frame(t, captions=True):
     if img is None:
         img = _scene_at(index, t)
     img = np.array(img, np.float32)
+    if t < COVER_END:
+        k = smooth(COVER_HOLD, COVER_END, t)
+        img = cover_art(t) * (1 - k) + img * k
     # soft vignette
     xx, yy = grid()
     v = ((xx - W / 2) / W) ** 2 + ((yy - H / 2) / H) ** 2
