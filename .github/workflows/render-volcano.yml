@@ -1,0 +1,75 @@
+name: Render volcano video
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "volcano/**"
+      - ".github/workflows/render-volcano.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache the free narrator voice (Kokoro)
+        uses: actions/cache@v4
+        with:
+          path: volcano/models
+          key: kokoro-model-files-v1.0
+
+      - name: Install ffmpeg and Python packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install -r volcano/requirements.txt
+
+      - name: Render 4K (narration, music, effects, frames)
+        run: python volcano/render.py all
+
+      - name: Render 1080p copy
+        run: python volcano/render.py video --height 1920
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: volcano_video
+          path: |
+            volcano/out/*.mp4
+            volcano/out/cover.jpg
+          if-no-files-found: error
+
+  release:
+    needs: render
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: volcano_video
+
+      - name: Publish a release with the video
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="volcano-${{ github.run_number }}"
+          repo="${{ github.repository }}"
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            gh release upload "$tag" ./*.mp4 ./cover.jpg --repo "$repo" --clobber
+          else
+            gh release create "$tag" ./*.mp4 ./cover.jpg \
+              --repo "$repo" \
+              --target "${{ github.sha }}" \
+              --title "What happens when a volcano erupts? (run ${{ github.run_number }})" \
+              --notes "Rendered by GitHub Actions from volcano/. 60 s, 9:16, narrated."
+          fi

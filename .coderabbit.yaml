@@ -1,0 +1,7 @@
+reviews:
+  path_instructions:
+    - path: "volcano/**"
+      instructions: >-
+        Check that the narration and on-screen labels are scientifically accurate
+        about volcanoes, that every frame stays a pure function of time (rendering
+        runs on several processes), and that downloaded files are verified.
