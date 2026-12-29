@@ -313,9 +313,9 @@ def _hook_earth(t):
 
 def _hook_title(img, t, age):
     shake_px = 3 * max(0.0, 1 - age * 2.5)
-    O.title(img, ["WHAT IF BIGLANG", "NAWALA ANG"], 100, age + 0.2, 36, shake=shake_px)
-    if age + 0.2 > 0.18:
-        O.text(img, "BUWAN?!", W / 2, 164, 62, O.YELLOW, scale=O.pop(age + 0.02), stroke=4)
+    # fully readable from the very first frame (it is often used as the thumbnail); only the shake moves it
+    O.title(img, ["WHAT IF BIGLANG", "NAWALA ANG"], 100, age + 0.5, 36, shake=shake_px)
+    O.text(img, "BUWAN?!", W / 2, 164, 62, O.YELLOW, stroke=4)
 
 
 # ------------------------------------------------------------------ 2: dark sky
@@ -417,19 +417,23 @@ def scene2(t):
 
 
 # ------------------------------------------------------------------ 3: tides
+# seconds into scene 3 when space gives way to the coast: after the pull has visibly broken
+TIDE_DIVE = 5.6
+
+
 def scene3(t):
     u = t - STARTS[2]
-    if u < 3.9:
+    if u < TIDE_DIVE:
         return _tide_space(t, u)
     return _tide_coast(t, u)
 
 
 def _tide_space(t, u):
-    cut = said(3, "Mawawala")
+    cut = said(3, "Mawawala", 1)  # the second one: the sentence about gravity
     lose = ease(cut, cut + 1.4, t)
-    dive = ease(2.9, 3.95, u)
-    pos, target, fov = path(u, [(-0.3, (18, 62, 318), (-4, 14, 0), 52), (2.9, (0, 34, 238), (-4, 14, 0), 52),
-                                (4.0, (0, 10, 76), (0, 4, 0), 40)])
+    dive = ease(4.6, TIDE_DIVE + 0.05, u)
+    pos, target, fov = path(u, [(-0.3, (18, 62, 318), (-4, 14, 0), 52), (4.6, (0, 34, 238), (-4, 14, 0), 52),
+                                (5.7, (0, 10, 76), (0, 4, 0), 40)])
     cam = E.Camera(pos, target, fov)
     sun = (0.55, 0.35, 0.75)
     fr = E.render(cam, earth_objs(t, spin=0.05 * u, tilt=0.18, cloud=False), space(t), sun_dir=sun,
@@ -468,7 +472,7 @@ def _tide_space(t, u):
     ghost_moon(layer, fr, moon_at, 12, t)
     img = frame_of(fr, layer)
 
-    if u < 2.9:
+    if u < 4.6:
         sx, sy, _, _ = cam.project(moon_at)
         if lose < 0.3:
             O.panel(img, 232, 112, "HILA NG BUWAN", u - 0.35, anchor=(sx[0] + 16, sy[0]))
@@ -584,7 +588,7 @@ def _tide_graph(img, t, age):
 
 def _tide_coast(t, u):
     level = tide_level(t)
-    pos, target, fov = path(u, [(3.6, (150, 58, 6), (76, 12, 106), 56), (6.5, (136, 40, 26), (76, 15, 110), 56),
+    pos, target, fov = path(u, [(5.3, (150, 58, 6), (76, 12, 106), 56), (7.1, (136, 40, 26), (76, 15, 110), 56),
                                 (8.1, (130, 36, 32), (76, 16, 110), 56),
                                 (9.5, (106, 14.5, 36), (78, 12.5, 98), 62), (11.3, (95, 14.5, 52), (66, 12, 106), 62)])
     cam = E.Camera(pos, target, fov)
@@ -618,12 +622,12 @@ def _tide_coast(t, u):
         base[:, 1] = 4 + (base[:, 1] * 30 + t * rng.uniform(2, 5, n)) % max(level - 5, 1)
         E.particles(layer, cam, fr.depth, base, (0.25, 0.65, 0.8), 0.32, max_px=2.2)
     img = frame_of(fr, layer)
-    if u < 4.35:
-        w = 1 - ease(3.9, 4.35, u)
+    if u < TIDE_DIVE + 0.45:
+        w = 1 - ease(TIDE_DIVE, TIDE_DIVE + 0.45, u)
         img = (img * (1 - w) + np.array((200, 244, 255)) * w).astype(np.uint8)
     weak = said(3, "Hihina")
     if not below:
-        _tide_graph(img, t, u - 4.3)
+        _tide_graph(img, t, u - TIDE_DIVE - 0.4)
         if t > weak:
             O.panel(img, W / 2, 182, "HUMIHINA ANG TIDES", t - weak - 0.2, O.YELLOW)
     else:

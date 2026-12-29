@@ -40,7 +40,7 @@ async def speak(cfg, line):
 async def main():
     cfg = json.loads((HERE / "script.json").read_text(encoding="utf-8"))
     VOICE_DIR.mkdir(exist_ok=True)
-    timings = {}
+    timings, clips = {}, {}
     for line in cfg["lines"]:
         for attempt in range(3):
             try:
@@ -50,12 +50,15 @@ async def main():
                 if attempt == 2:
                     raise
                 await asyncio.sleep(5 * (attempt + 1))
-        (VOICE_DIR / f"line{line['id']}.mp3").write_bytes(audio)
+        clips[line["id"]] = audio
         timings[str(line["id"])] = {
             "text_sha256": hashlib.sha256(line["text"].encode()).hexdigest(),
             "words": words,
         }
         print(f"line {line['id']}: {words[-1]['end']:.2f}s, {len(words)} words")
+    # write only after every line succeeded, so audio and timings can never get out of step
+    for line_id, audio in clips.items():
+        (VOICE_DIR / f"line{line_id}.mp3").write_bytes(audio)
     (VOICE_DIR / "words.json").write_text(
         json.dumps(timings, ensure_ascii=False, indent=1), encoding="utf-8")
 

@@ -25,7 +25,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-          pip install -r moon/requirements.txt
+          pip install -r moon/requirements.txt edge-tts==7.4.3
+
+      # a push that edits the script reaches this job before the voice job commits new files
+      - name: Record the narrator from the current script
+        run: python moon/tts.py
 
       - name: Render (audio, frames, cover)
         run: python moon/render.py all

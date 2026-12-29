@@ -11,6 +11,8 @@ Needs ffmpeg, the packages in requirements.txt and the voice files in voice/
 (made by tts.py, see .github/workflows/moon-voice.yml).
 """
 import argparse
+import hashlib
+import json
 import multiprocessing as mp
 import os
 import pathlib
@@ -81,6 +83,17 @@ def build_video(crf):
     print("wrote", OUT / "buwan_1080p.mp4")
 
 
+def check_voice():
+    """Stop if the recorded voice no longer says what script.json says."""
+    here = pathlib.Path(__file__).resolve().parent
+    script = json.loads((here / "script.json").read_text(encoding="utf-8"))
+    words = json.loads((here / "voice" / "words.json").read_text(encoding="utf-8"))
+    for line in script["lines"]:
+        wanted = hashlib.sha256(line["text"].encode()).hexdigest()
+        if words.get(str(line["id"]), {}).get("text_sha256") != wanted:
+            sys.exit(f"voice for line {line['id']} is out of date. Run: python moon/tts.py")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["all", "audio", "video", "cover", "still"])
@@ -88,6 +101,7 @@ def main():
     ap.add_argument("--crf", type=int, default=21)
     args = ap.parse_args()
     OUT.mkdir(exist_ok=True)
+    check_voice()
     if args.command in ("all", "audio"):
         import audio
         audio.mix(OUT / "audio.wav")

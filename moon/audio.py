@@ -377,16 +377,17 @@ def effects():
     add(s, boom(1.8, 30), vanish + 0.1, 0.35)
     add(s, whoosh(1.5), 8.3, 0.4)
     # 3: space hum, the pull snapping, dive, surf, underwater
-    add(s, rumble(3.9, 0.5, 0.3, 90), 10.4, 0.28)
+    dive = S.STARTS[2] + S.TIDE_DIVE
+    add(s, rumble(S.TIDE_DIVE, 0.5, 0.3, 90), S.STARTS[2], 0.28)
     add(s, shimmer(2.2, 520), 10.8, 0.22)
-    snap = S.said(3, "Mawawala")
+    snap = S.said(3, "Mawawala", 1)
     add(s, np.sin(2 * np.pi * np.cumsum(900 * np.exp(-tt(0.8) * 4) + 60) / SR) * env(0.8, 0.005, 0.3), snap, 0.3)
-    add(s, whoosh(1.0, 300, 4000), 13.4, 0.55)
+    add(s, whoosh(1.0, 300, 4000), dive - 0.9, 0.55)
     splash = norm(bp(noise(0.9), 500, 6000)) * np.exp(-tt(0.9) * 5)
-    add(s, splash, 14.2, 0.45)
-    add(s, waves(5.0, 2.3), 14.3, 0.3)
-    add(s, chirp(1900, 1300, 0.25), 15.2, 0.06, -0.6)  # sea bird
-    add(s, chirp(2100, 1500, 0.22), 15.55, 0.05, -0.6)
+    add(s, splash, dive - 0.1, 0.45)
+    add(s, waves(19.3 - dive, 2.3), dive, 0.3)
+    add(s, chirp(1900, 1300, 0.25), dive + 0.9, 0.06, -0.6)  # sea bird
+    add(s, chirp(2100, 1500, 0.22), dive + 1.25, 0.05, -0.6)
     add(s, whoosh(1.4, 120, 900), 18.6, 0.65)
     add(s, splash, 19.15, 0.3)
     add(s, rumble(2.6, 0.5, 0.6, 180), 19.0, 0.4)
