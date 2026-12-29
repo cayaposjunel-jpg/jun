@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Electricity Is Generated</title>
+<meta name="description" content="A 90-second 3D voxel adventure: from flowing water to the light in your home.">
+<meta property="og:title" content="How Electricity Is Generated">
+<meta property="og:image" content="cover.jpg">
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+         padding: 16px; background: radial-gradient(circle at 50% 30%, #1d2f66, #070b1a 75%); color: #cfe4ff; font-family: system-ui, sans-serif }
+  .stage { position: relative; width: min(100%, 1280px, 150vh); aspect-ratio: 16 / 9; background: #000;
+           border: 4px solid #2a3f7a; box-shadow: 8px 8px 0 #000a }
+  video, .cover img { width: 100%; height: 100%; display: block }
+  .cover { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; overflow: hidden }
+  .cover img { object-fit: cover; transition: transform .25s, filter .25s }
+  .cover:hover img, .cover:focus-visible img { transform: scale(1.02); filter: brightness(1.1) }
+  .cover:focus-visible { outline: 4px solid #ffc438 }
+  .cover.gone { display: none }
+  p { font-size: 14px; text-align: center; opacity: .75 }
+  a { color: #ffc438 }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <video id="video" controls playsinline preload="metadata" src="electricity_1080p.mp4"></video>
+    <button class="cover" id="cover" type="button" aria-label="Play: How Electricity Is Generated">
+      <img src="cover.jpg" alt="How Electricity Is Generated. Click to play.">
+    </button>
+  </div>
+  <p>Click the picture to play &middot; turn your sound on &middot; <a href="electricity_1080p.mp4" download>download the video</a></p>
+  <script>
+    const video = document.getElementById('video'), cover = document.getElementById('cover');
+    cover.addEventListener('click', () => { cover.classList.add('gone'); video.play().catch(() => {}); video.focus(); });
+    video.addEventListener('play', () => cover.classList.add('gone'));
+  </script>
+</body>
+</html>
