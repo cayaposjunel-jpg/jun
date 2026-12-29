@@ -62,8 +62,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "volcano-${{ github.run_number }}" ./*.mp4 ./cover.jpg \
-            --repo "${{ github.repository }}" \
-            --target "${{ github.sha }}" \
-            --title "What happens when a volcano erupts? (run ${{ github.run_number }})" \
-            --notes "Rendered by GitHub Actions from volcano/. 60 s, 9:16, narrated."
+          tag="volcano-${{ github.run_number }}"
+          repo="${{ github.repository }}"
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            gh release upload "$tag" ./*.mp4 ./cover.jpg --repo "$repo" --clobber
+          else
+            gh release create "$tag" ./*.mp4 ./cover.jpg \
+              --repo "$repo" \
+              --target "${{ github.sha }}" \
+              --title "What happens when a volcano erupts? (run ${{ github.run_number }})" \
+              --notes "Rendered by GitHub Actions from volcano/. 60 s, 9:16, narrated."
+          fi

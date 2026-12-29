@@ -118,8 +118,8 @@ def build_video(height, captions, crf):
         attach_cover(part, build_cover(), with_cover)
         with_cover.replace(OUT / name)
     finally:
-        part.unlink(missing_ok=True)
         with_cover.unlink(missing_ok=True)
+    part.unlink()  # kept if the cover step failed, so the encode is not lost
     print("wrote", OUT / name)
 
 
