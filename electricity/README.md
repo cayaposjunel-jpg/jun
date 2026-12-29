@@ -7,6 +7,9 @@
 
 **Watch:** [`electricity_1080p.mp4`](electricity_1080p.mp4), or the play page (cover first, click to play).
 
+**4K:** open [this Actions run](https://github.com/cayaposjunel-jpg/jun/actions/runs/52467357032) and download the artifact
+`electricity_video` (about 370 MB, kept until 29 March 2027).
+
 ## Turn on the play page (once)
 
 Repository **Settings > Pages > Build and deployment > Deploy from a branch**, pick
