@@ -56,11 +56,19 @@ async def main():
             "words": words,
         }
         print(f"line {line['id']}: {words[-1]['end']:.2f}s, {len(words)} words")
-    # write only after every line succeeded, so audio and timings can never get out of step
-    for line_id, audio in clips.items():
-        (VOICE_DIR / f"line{line_id}.mp3").write_bytes(audio)
-    (VOICE_DIR / "words.json").write_text(
-        json.dumps(timings, ensure_ascii=False, indent=1), encoding="utf-8")
+    # write only after every line succeeded, and swap whole files in at the end,
+    # so a failure part-way cannot leave audio and timings out of step
+    outputs = {VOICE_DIR / f"line{line_id}.mp3": audio for line_id, audio in clips.items()}
+    outputs[VOICE_DIR / "words.json"] = json.dumps(timings, ensure_ascii=False, indent=1).encode("utf-8")
+    temps = {path: path.with_name(path.name + ".tmp") for path in outputs}
+    try:
+        for path, data in outputs.items():
+            temps[path].write_bytes(data)
+        for path, temp in temps.items():
+            temp.replace(path)
+    finally:
+        for temp in temps.values():
+            temp.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
