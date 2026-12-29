@@ -1,0 +1,8 @@
+reviews:
+  path_instructions:
+    - path: "moon/**"
+      instructions: >-
+        Check that the Tagalog narration and on-screen labels are scientifically
+        accurate about the Moon, that every frame stays a pure function of time
+        (rendering runs on several processes), and that the audio mix keeps the
+        narrator clear and does not clip.
