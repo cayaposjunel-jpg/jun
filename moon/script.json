@@ -1,0 +1,14 @@
+{
+  "voice": "fil-PH-AngeloNeural",
+  "rate": "-3%",
+  "pitch": "-9Hz",
+  "lines": [
+    {"id": 1, "text": "Paano kung biglang mawala ang Buwan?!", "rate": "+4%"},
+    {"id": 2, "text": "Unang mapapansin natin... mawawala ang liwanag ng Buwan sa gabi. Mas magiging madilim ang maraming lugar!"},
+    {"id": 3, "text": "Pero hindi lang liwanag ang mawawala. Mawawala rin ang gravitational influence ng Buwan sa Earth. Hihina ang mga pagtaas at pagbaba ng tubig-dagat na dulot nito!"},
+    {"id": 4, "text": "Maraming hayop ang gumagamit ng liwanag ng Buwan bilang gabay. Kaya maaaring maapektuhan ang kanilang paghahanap ng pagkain, paglalakbay, at pagpaparami."},
+    {"id": 5, "text": "At sa mas mahabang panahon, mawawala rin ang malaking impluwensiya ng Buwan sa katatagan ng pag-ikot ng Earth. Posibleng magbago ang galaw ng axis nito sa paglipas ng napakahabang panahon."},
+    {"id": 6, "text": "Pero teka! Hindi ibig sabihin nito na titigil ang Earth sa pag-ikot. Hindi rin mawawala ang gravity ng Earth o ang orbit nito sa paligid ng Araw!"},
+    {"id": 7, "text": "Isang bagay ang sigurado... kahit maliit lang ang Buwan kumpara sa Earth, napakalaki ng papel nito sa ating planeta. Kaya ngayon, tanong ko sa'yo... paano kung bukas, may iba pang mawala sa ating solar system?"}
+  ]
+}

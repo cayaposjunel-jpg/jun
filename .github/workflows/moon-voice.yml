@@ -1,0 +1,41 @@
+name: Make the Tagalog narrator voice (moon video)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "moon/script.json"
+      - "moon/tts.py"
+      - ".github/workflows/moon-voice.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install edge-tts==7.4.3
+
+      - name: Speak every narration line
+        run: python moon/tts.py
+
+      - name: Save the voice files on this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add moon/voice
+          if git diff --cached --quiet; then
+            echo "voice unchanged"
+          else
+            git commit -m "Add narrator voice files for the moon video"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi

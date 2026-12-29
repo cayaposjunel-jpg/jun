@@ -1,0 +1,43 @@
+name: Render moon video
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "moon/**"
+      - ".github/workflows/moon-render.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg and Python packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install -r moon/requirements.txt edge-tts==7.4.3
+
+      # a push that edits the script reaches this job before the voice job commits new files
+      - name: Record the narrator from the current script
+        run: python moon/tts.py
+
+      - name: Render (audio, frames, cover)
+        run: python moon/render.py all
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moon_video
+          path: |
+            moon/out/buwan_1080p.mp4
+            moon/out/cover.jpg
+          if-no-files-found: error

@@ -1,0 +1,842 @@
+{
+ "1": {
+  "text_sha256": "aef5884bc1ac2978b68eff537dd802f17cd000c9c993f9bce2934ef25145a33f",
+  "words": [
+   {
+    "word": "Paano",
+    "start": 0.17,
+    "end": 0.387
+   },
+   {
+    "word": "kung",
+    "start": 0.459,
+    "end": 0.615
+   },
+   {
+    "word": "biglang",
+    "start": 0.615,
+    "end": 0.831
+   },
+   {
+    "word": "mawala",
+    "start": 0.831,
+    "end": 1.192
+   },
+   {
+    "word": "ang",
+    "start": 1.192,
+    "end": 1.324
+   },
+   {
+    "word": "Buwan",
+    "start": 1.324,
+    "end": 1.588
+   }
+  ]
+ },
+ "2": {
+  "text_sha256": "fbe6998b1ef0f7b8c901e8f2a3f5d346f7a4d520507489d4eff958a25320f749",
+  "words": [
+   {
+    "word": "Unang",
+    "start": 0.192,
+    "end": 0.295
+   },
+   {
+    "word": "mapapansin",
+    "start": 0.372,
+    "end": 0.952
+   },
+   {
+    "word": "natin",
+    "start": 0.952,
+    "end": 1.274
+   },
+   {
+    "word": "mawawala",
+    "start": 1.287,
+    "end": 1.867
+   },
+   {
+    "word": "ang",
+    "start": 1.867,
+    "end": 1.983
+   },
+   {
+    "word": "liwanag",
+    "start": 1.983,
+    "end": 2.473
+   },
+   {
+    "word": "ng",
+    "start": 2.473,
+    "end": 2.602
+   },
+   {
+    "word": "Buwan",
+    "start": 2.64,
+    "end": 2.872
+   },
+   {
+    "word": "sa",
+    "start": 2.872,
+    "end": 3.027
+   },
+   {
+    "word": "gabi",
+    "start": 3.027,
+    "end": 3.297
+   },
+   {
+    "word": "Mas",
+    "start": 4.407,
+    "end": 4.446
+   },
+   {
+    "word": "magiging",
+    "start": 4.536,
+    "end": 4.897
+   },
+   {
+    "word": "madilim",
+    "start": 4.897,
+    "end": 5.348
+   },
+   {
+    "word": "ang",
+    "start": 5.348,
+    "end": 5.451
+   },
+   {
+    "word": "maraming",
+    "start": 5.451,
+    "end": 5.876
+   },
+   {
+    "word": "lugar",
+    "start": 5.876,
+    "end": 6.276
+   }
+  ]
+ },
+ "3": {
+  "text_sha256": "a74a5f91413bea684c6e4ab0963d02eb97e474fa372cbc0c09db57b02103e626",
+  "words": [
+   {
+    "word": "Pero",
+    "start": 0.192,
+    "end": 0.243
+   },
+   {
+    "word": "hindi",
+    "start": 0.321,
+    "end": 0.54
+   },
+   {
+    "word": "lang",
+    "start": 0.565,
+    "end": 0.733
+   },
+   {
+    "word": "liwanag",
+    "start": 0.733,
+    "end": 1.223
+   },
+   {
+    "word": "ang",
+    "start": 1.236,
+    "end": 1.313
+   },
+   {
+    "word": "mawawala",
+    "start": 1.313,
+    "end": 1.944
+   },
+   {
+    "word": "Mawawala",
+    "start": 2.951,
+    "end": 3.299
+   },
+   {
+    "word": "rin",
+    "start": 3.376,
+    "end": 3.544
+   },
+   {
+    "word": "ang",
+    "start": 3.544,
+    "end": 3.66
+   },
+   {
+    "word": "gravitational",
+    "start": 3.66,
+    "end": 4.343
+   },
+   {
+    "word": "influence",
+    "start": 4.356,
+    "end": 4.923
+   },
+   {
+    "word": "ng",
+    "start": 4.923,
+    "end": 5.052
+   },
+   {
+    "word": "Buwan",
+    "start": 5.09,
+    "end": 5.322
+   },
+   {
+    "word": "sa",
+    "start": 5.322,
+    "end": 5.477
+   },
+   {
+    "word": "Earth",
+    "start": 5.49,
+    "end": 5.812
+   },
+   {
+    "word": "Hihina",
+    "start": 6.701,
+    "end": 7.036
+   },
+   {
+    "word": "ang",
+    "start": 7.075,
+    "end": 7.152
+   },
+   {
+    "word": "mga",
+    "start": 7.152,
+    "end": 7.371
+   },
+   {
+    "word": "pagtaas",
+    "start": 7.397,
+    "end": 7.887
+   },
+   {
+    "word": "at",
+    "start": 7.899,
+    "end": 8.028
+   },
+   {
+    "word": "pagbaba",
+    "start": 8.054,
+    "end": 8.441
+   },
+   {
+    "word": "ng",
+    "start": 8.441,
+    "end": 8.595
+   },
+   {
+    "word": "tubig-dagat",
+    "start": 8.66,
+    "end": 9.24
+   },
+   {
+    "word": "na",
+    "start": 9.253,
+    "end": 9.369
+   },
+   {
+    "word": "dulot",
+    "start": 9.381,
+    "end": 9.639
+   },
+   {
+    "word": "nito",
+    "start": 9.665,
+    "end": 9.987
+   }
+  ]
+ },
+ "4": {
+  "text_sha256": "e9e1d4a662523dc75218da77a6bfcb62e9cf3098612ce382e3f95a750250fb6a",
+  "words": [
+   {
+    "word": "Maraming",
+    "start": 0.192,
+    "end": 0.437
+   },
+   {
+    "word": "hayop",
+    "start": 0.514,
+    "end": 0.823
+   },
+   {
+    "word": "ang",
+    "start": 0.849,
+    "end": 0.991
+   },
+   {
+    "word": "gumagamit",
+    "start": 0.991,
+    "end": 1.493
+   },
+   {
+    "word": "ng",
+    "start": 1.506,
+    "end": 1.609
+   },
+   {
+    "word": "liwanag",
+    "start": 1.622,
+    "end": 2.112
+   },
+   {
+    "word": "ng",
+    "start": 2.112,
+    "end": 2.241
+   },
+   {
+    "word": "Buwan",
+    "start": 2.279,
+    "end": 2.614
+   },
+   {
+    "word": "bilang",
+    "start": 2.627,
+    "end": 2.949
+   },
+   {
+    "word": "gabay",
+    "start": 2.962,
+    "end": 3.323
+   },
+   {
+    "word": "Kaya",
+    "start": 4.42,
+    "end": 4.51
+   },
+   {
+    "word": "maaaring",
+    "start": 4.588,
+    "end": 5.077
+   },
+   {
+    "word": "maapektuhan",
+    "start": 5.077,
+    "end": 5.799
+   },
+   {
+    "word": "ang",
+    "start": 5.799,
+    "end": 5.928
+   },
+   {
+    "word": "kanilang",
+    "start": 5.941,
+    "end": 6.314
+   },
+   {
+    "word": "paghahanap",
+    "start": 6.34,
+    "end": 6.843
+   },
+   {
+    "word": "ng",
+    "start": 6.894,
+    "end": 7.036
+   },
+   {
+    "word": "pagkain",
+    "start": 7.101,
+    "end": 7.642
+   },
+   {
+    "word": "paglalakbay",
+    "start": 7.758,
+    "end": 8.428
+   },
+   {
+    "word": "at",
+    "start": 8.544,
+    "end": 8.673
+   },
+   {
+    "word": "pagpaparami",
+    "start": 8.711,
+    "end": 9.356
+   }
+  ]
+ },
+ "5": {
+  "text_sha256": "7260a9766c39b82de1a4c973ad35f098e3e1afa2236096bffbbdd214062b92c6",
+  "words": [
+   {
+    "word": "At",
+    "start": 0.218,
+    "end": 0.256
+   },
+   {
+    "word": "sa",
+    "start": 0.256,
+    "end": 0.424
+   },
+   {
+    "word": "mas",
+    "start": 0.424,
+    "end": 0.617
+   },
+   {
+    "word": "mahabang",
+    "start": 0.617,
+    "end": 1.068
+   },
+   {
+    "word": "panahon",
+    "start": 1.081,
+    "end": 1.571
+   },
+   {
+    "word": "mawawala",
+    "start": 1.764,
+    "end": 2.266
+   },
+   {
+    "word": "rin",
+    "start": 2.267,
+    "end": 2.434
+   },
+   {
+    "word": "ang",
+    "start": 2.434,
+    "end": 2.524
+   },
+   {
+    "word": "malaking",
+    "start": 2.524,
+    "end": 2.949
+   },
+   {
+    "word": "impluwensiya",
+    "start": 2.95,
+    "end": 3.594
+   },
+   {
+    "word": "ng",
+    "start": 3.594,
+    "end": 3.723
+   },
+   {
+    "word": "Buwan",
+    "start": 3.761,
+    "end": 4.045
+   },
+   {
+    "word": "sa",
+    "start": 4.058,
+    "end": 4.212
+   },
+   {
+    "word": "katatagan",
+    "start": 4.212,
+    "end": 4.715
+   },
+   {
+    "word": "ng",
+    "start": 4.715,
+    "end": 4.844
+   },
+   {
+    "word": "pag-ikot",
+    "start": 4.895,
+    "end": 5.321
+   },
+   {
+    "word": "ng",
+    "start": 5.372,
+    "end": 5.501
+   },
+   {
+    "word": "Earth",
+    "start": 5.565,
+    "end": 5.875
+   },
+   {
+    "word": "Posibleng",
+    "start": 6.817,
+    "end": 7.101
+   },
+   {
+    "word": "magbago",
+    "start": 7.178,
+    "end": 7.642
+   },
+   {
+    "word": "ang",
+    "start": 7.655,
+    "end": 7.758
+   },
+   {
+    "word": "galaw",
+    "start": 7.758,
+    "end": 7.977
+   },
+   {
+    "word": "ng",
+    "start": 7.977,
+    "end": 8.106
+   },
+   {
+    "word": "axis",
+    "start": 8.157,
+    "end": 8.531
+   },
+   {
+    "word": "nito",
+    "start": 8.531,
+    "end": 8.827
+   },
+   {
+    "word": "sa",
+    "start": 8.853,
+    "end": 8.995
+   },
+   {
+    "word": "paglipas",
+    "start": 9.034,
+    "end": 9.536
+   },
+   {
+    "word": "ng",
+    "start": 9.562,
+    "end": 9.665
+   },
+   {
+    "word": "napakahabang",
+    "start": 9.665,
+    "end": 10.412
+   },
+   {
+    "word": "panahon",
+    "start": 10.438,
+    "end": 10.902
+   }
+  ]
+ },
+ "6": {
+  "text_sha256": "a031a5b3fcfccc90aa7f95bfc571b7a3f29f9854f4a2d03eb278b29623084ab9",
+  "words": [
+   {
+    "word": "Pero",
+    "start": 0.166,
+    "end": 0.282
+   },
+   {
+    "word": "teka",
+    "start": 0.385,
+    "end": 0.733
+   },
+   {
+    "word": "Hindi",
+    "start": 1.753,
+    "end": 1.881
+   },
+   {
+    "word": "ibig",
+    "start": 2.023,
+    "end": 2.242
+   },
+   {
+    "word": "sabihin",
+    "start": 2.242,
+    "end": 2.667
+   },
+   {
+    "word": "nito",
+    "start": 2.668,
+    "end": 2.899
+   },
+   {
+    "word": "na",
+    "start": 2.912,
+    "end": 3.041
+   },
+   {
+    "word": "titigil",
+    "start": 3.067,
+    "end": 3.505
+   },
+   {
+    "word": "ang",
+    "start": 3.505,
+    "end": 3.634
+   },
+   {
+    "word": "Earth",
+    "start": 3.647,
+    "end": 3.827
+   },
+   {
+    "word": "sa",
+    "start": 3.84,
+    "end": 3.995
+   },
+   {
+    "word": "pag-ikot",
+    "start": 4.034,
+    "end": 4.549
+   },
+   {
+    "word": "Hindi",
+    "start": 5.58,
+    "end": 5.722
+   },
+   {
+    "word": "rin",
+    "start": 5.799,
+    "end": 5.941
+   },
+   {
+    "word": "mawawala",
+    "start": 5.941,
+    "end": 6.456
+   },
+   {
+    "word": "ang",
+    "start": 6.456,
+    "end": 6.598
+   },
+   {
+    "word": "gravity",
+    "start": 6.598,
+    "end": 6.997
+   },
+   {
+    "word": "ng",
+    "start": 7.01,
+    "end": 7.126
+   },
+   {
+    "word": "Earth",
+    "start": 7.178,
+    "end": 7.423
+   },
+   {
+    "word": "o",
+    "start": 7.487,
+    "end": 7.59
+   },
+   {
+    "word": "ang",
+    "start": 7.603,
+    "end": 7.758
+   },
+   {
+    "word": "orbit",
+    "start": 7.784,
+    "end": 8.131
+   },
+   {
+    "word": "nito",
+    "start": 8.144,
+    "end": 8.441
+   },
+   {
+    "word": "sa",
+    "start": 8.466,
+    "end": 8.621
+   },
+   {
+    "word": "paligid",
+    "start": 8.66,
+    "end": 9.059
+   },
+   {
+    "word": "ng",
+    "start": 9.059,
+    "end": 9.175
+   },
+   {
+    "word": "Araw",
+    "start": 9.214,
+    "end": 9.6
+   }
+  ]
+ },
+ "7": {
+  "text_sha256": "8f45f9ee2d596fe21a2927f2adb61bca5d6742af13ed957b2e1c875871806d04",
+  "words": [
+   {
+    "word": "Isang",
+    "start": 0.218,
+    "end": 0.346
+   },
+   {
+    "word": "bagay",
+    "start": 0.437,
+    "end": 0.72
+   },
+   {
+    "word": "ang",
+    "start": 0.72,
+    "end": 0.823
+   },
+   {
+    "word": "sigurado",
+    "start": 0.823,
+    "end": 1.455
+   },
+   {
+    "word": "kahit",
+    "start": 1.583,
+    "end": 1.841
+   },
+   {
+    "word": "maliit",
+    "start": 1.841,
+    "end": 2.202
+   },
+   {
+    "word": "lang",
+    "start": 2.241,
+    "end": 2.447
+   },
+   {
+    "word": "ang",
+    "start": 2.447,
+    "end": 2.602
+   },
+   {
+    "word": "Buwan",
+    "start": 2.602,
+    "end": 2.872
+   },
+   {
+    "word": "kumpara",
+    "start": 2.898,
+    "end": 3.259
+   },
+   {
+    "word": "sa",
+    "start": 3.259,
+    "end": 3.401
+   },
+   {
+    "word": "Earth",
+    "start": 3.413,
+    "end": 3.684
+   },
+   {
+    "word": "napakalaki",
+    "start": 3.916,
+    "end": 4.509
+   },
+   {
+    "word": "ng",
+    "start": 4.509,
+    "end": 4.638
+   },
+   {
+    "word": "papel",
+    "start": 4.689,
+    "end": 4.973
+   },
+   {
+    "word": "nito",
+    "start": 4.973,
+    "end": 5.269
+   },
+   {
+    "word": "sa",
+    "start": 5.308,
+    "end": 5.475
+   },
+   {
+    "word": "ating",
+    "start": 5.475,
+    "end": 5.772
+   },
+   {
+    "word": "planeta",
+    "start": 5.797,
+    "end": 6.261
+   },
+   {
+    "word": "Kaya",
+    "start": 7.307,
+    "end": 7.371
+   },
+   {
+    "word": "ngayon",
+    "start": 7.448,
+    "end": 7.835
+   },
+   {
+    "word": "tanong",
+    "start": 7.99,
+    "end": 8.247
+   },
+   {
+    "word": "ko",
+    "start": 8.247,
+    "end": 8.325
+   },
+   {
+    "word": "sa'yo",
+    "start": 8.325,
+    "end": 8.595
+   },
+   {
+    "word": "paano",
+    "start": 8.634,
+    "end": 9.008
+   },
+   {
+    "word": "kung",
+    "start": 9.021,
+    "end": 9.175
+   },
+   {
+    "word": "bukas",
+    "start": 9.175,
+    "end": 9.729
+   },
+   {
+    "word": "may",
+    "start": 9.82,
+    "end": 9.948
+   },
+   {
+    "word": "iba",
+    "start": 9.948,
+    "end": 10.155
+   },
+   {
+    "word": "pang",
+    "start": 10.193,
+    "end": 10.271
+   },
+   {
+    "word": "mawala",
+    "start": 10.271,
+    "end": 10.657
+   },
+   {
+    "word": "sa",
+    "start": 10.657,
+    "end": 10.812
+   },
+   {
+    "word": "ating",
+    "start": 10.812,
+    "end": 11.082
+   },
+   {
+    "word": "solar",
+    "start": 11.082,
+    "end": 11.366
+   },
+   {
+    "word": "system",
+    "start": 11.366,
+    "end": 11.907
+   }
+  ]
+ }
+}
