@@ -1,0 +1,831 @@
+{
+ "s1": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Akala ko… hindi ako magiging special sa kanya!",
+  "dur": 2.19,
+  "words": [
+   [
+    "Akala",
+    0.051,
+    0.22
+   ],
+   [
+    "ko",
+    0.328,
+    0.448
+   ],
+   [
+    "hindi",
+    0.448,
+    0.664
+   ],
+   [
+    "ako",
+    0.712,
+    0.893
+   ],
+   [
+    "magiging",
+    0.893,
+    1.253
+   ],
+   [
+    "special",
+    1.253,
+    1.602
+   ],
+   [
+    "sa",
+    1.602,
+    1.734
+   ],
+   [
+    "kanya",
+    1.734,
+    2.071
+   ]
+  ]
+ },
+ "s2a": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Isang ordinaryong araw, may nakita akong babae sa Roblox.",
+  "dur": 2.896,
+  "words": [
+   [
+    "Isang",
+    0.04,
+    0.142
+   ],
+   [
+    "ordinaryong",
+    0.233,
+    0.744
+   ],
+   [
+    "araw",
+    0.756,
+    1.085
+   ],
+   [
+    "may",
+    1.188,
+    1.278
+   ],
+   [
+    "nakita",
+    1.278,
+    1.619
+   ],
+   [
+    "akong",
+    1.631,
+    1.858
+   ],
+   [
+    "babae",
+    1.858,
+    2.188
+   ],
+   [
+    "sa",
+    2.188,
+    2.313
+   ],
+   [
+    "Roblox",
+    2.313,
+    2.813
+   ]
+  ]
+ },
+ "s2b": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "At grabe… parang bumagal ang mundo ko!",
+  "dur": 1.71,
+  "words": [
+   [
+    "At",
+    0.032,
+    0.09
+   ],
+   [
+    "grabe",
+    0.09,
+    0.414
+   ],
+   [
+    "parang",
+    0.449,
+    0.669
+   ],
+   [
+    "bumagal",
+    0.669,
+    1.016
+   ],
+   [
+    "ang",
+    1.016,
+    1.085
+   ],
+   [
+    "mundo",
+    1.085,
+    1.386
+   ],
+   [
+    "ko",
+    1.409,
+    1.595
+   ]
+  ]
+ },
+ "s3": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Simula noon, araw-araw ko siyang hinahanap. Kahit minsan, hindi niya man lang ako napapansin.",
+  "dur": 5.1,
+  "words": [
+   [
+    "Simula",
+    0.026,
+    0.216
+   ],
+   [
+    "noon",
+    0.283,
+    0.629
+   ],
+   [
+    "araw-araw",
+    0.752,
+    1.265
+   ],
+   [
+    "ko",
+    1.276,
+    1.366
+   ],
+   [
+    "siyang",
+    1.366,
+    1.544
+   ],
+   [
+    "hinahanap",
+    1.544,
+    2.069
+   ],
+   [
+    "Kahit",
+    2.934,
+    3.034
+   ],
+   [
+    "minsan",
+    3.101,
+    3.548
+   ],
+   [
+    "hindi",
+    3.592,
+    3.771
+   ],
+   [
+    "niya",
+    3.793,
+    3.938
+   ],
+   [
+    "man",
+    3.938,
+    4.061
+   ],
+   [
+    "lang",
+    4.061,
+    4.195
+   ],
+   [
+    "ako",
+    4.195,
+    4.351
+   ],
+   [
+    "napapansin",
+    4.351,
+    5.021
+   ]
+  ]
+ },
+ "s4a": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Hanggang isang araw… bigla siyang ngumiti sa akin.",
+  "dur": 2.21,
+  "words": [
+   [
+    "Hanggang",
+    0,
+    0.238
+   ],
+   [
+    "isang",
+    0.272,
+    0.522
+   ],
+   [
+    "araw",
+    0.522,
+    0.817
+   ],
+   [
+    "bigla",
+    0.829,
+    1.09
+   ],
+   [
+    "siyang",
+    1.09,
+    1.249
+   ],
+   [
+    "ngumiti",
+    1.249,
+    1.556
+   ],
+   [
+    "sa",
+    1.579,
+    1.726
+   ],
+   [
+    "akin",
+    1.726,
+    2.158
+   ]
+  ]
+ },
+ "s4b": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Broo! Parang nanalo ako sa lottery!",
+  "dur": 2.246,
+  "words": [
+   [
+    "Broo",
+    0.027,
+    0.145
+   ],
+   [
+    "Parang",
+    1.065,
+    1.119
+   ],
+   [
+    "nanalo",
+    1.183,
+    1.507
+   ],
+   [
+    "ako",
+    1.518,
+    1.668
+   ],
+   [
+    "sa",
+    1.668,
+    1.776
+   ],
+   [
+    "lottery",
+    1.776,
+    2.11
+   ]
+  ]
+ },
+ "s5": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Doon ko na-realize… mahal ko na pala siya. Kaya nag-ipon ako ng lakas ng loob para umamin.",
+  "dur": 4.832,
+  "words": [
+   [
+    "Doon",
+    0.037,
+    0.15
+   ],
+   [
+    "ko",
+    0.241,
+    0.309
+   ],
+   [
+    "na-realize",
+    0.309,
+    0.855
+   ],
+   [
+    "mahal",
+    0.855,
+    1.071
+   ],
+   [
+    "ko",
+    1.094,
+    1.173
+   ],
+   [
+    "na",
+    1.173,
+    1.275
+   ],
+   [
+    "pala",
+    1.309,
+    1.457
+   ],
+   [
+    "siya",
+    1.457,
+    1.673
+   ],
+   [
+    "Kaya",
+    2.612,
+    2.646
+   ],
+   [
+    "nag-ipon",
+    2.714,
+    3.123
+   ],
+   [
+    "ako",
+    3.123,
+    3.282
+   ],
+   [
+    "ng",
+    3.282,
+    3.373
+   ],
+   [
+    "lakas",
+    3.373,
+    3.669
+   ],
+   [
+    "ng",
+    3.669,
+    3.748
+   ],
+   [
+    "loob",
+    3.76,
+    4.044
+   ],
+   [
+    "para",
+    4.078,
+    4.282
+   ],
+   [
+    "umamin",
+    4.282,
+    4.76
+   ]
+  ]
+ },
+ "s6a": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Inabot ko ang isang pulang rosas, at sinabi ko…",
+  "dur": 2.365,
+  "words": [
+   [
+    "Inabot",
+    0.037,
+    0.231
+   ],
+   [
+    "ko",
+    0.344,
+    0.446
+   ],
+   [
+    "ang",
+    0.446,
+    0.515
+   ],
+   [
+    "isang",
+    0.515,
+    0.765
+   ],
+   [
+    "pulang",
+    0.787,
+    0.992
+   ],
+   [
+    "rosas",
+    0.992,
+    1.492
+   ],
+   [
+    "at",
+    1.56,
+    1.662
+   ],
+   [
+    "sinabi",
+    1.674,
+    2.049
+   ],
+   [
+    "ko",
+    2.071,
+    2.231
+   ]
+  ]
+ },
+ "s6b_a": {
+  "voice": "en-US-AndrewMultilingualNeural",
+  "text": "Gusto kita. Pwede ba kitang maging girlfriend?",
+  "dur": 3.63,
+  "words": [
+   [
+    "Gusto",
+    0,
+    0.356
+   ],
+   [
+    "kita",
+    0.356,
+    0.894
+   ],
+   [
+    "Pwede",
+    1.319,
+    1.531
+   ],
+   [
+    "ba",
+    1.544,
+    1.769
+   ],
+   [
+    "kitang",
+    1.781,
+    2.244
+   ],
+   [
+    "maging",
+    2.256,
+    2.806
+   ],
+   [
+    "girlfriend",
+    2.819,
+    3.556
+   ]
+  ]
+ },
+ "s6b_b": {
+  "voice": "en-US-BrianMultilingualNeural",
+  "text": "Gusto kita. Pwede ba kitang maging girlfriend?",
+  "dur": 3.507,
+  "words": [
+   [
+    "Gusto",
+    0,
+    0.389
+   ],
+   [
+    "kita",
+    0.401,
+    0.939
+   ],
+   [
+    "Pwede",
+    1.301,
+    1.576
+   ],
+   [
+    "ba",
+    1.589,
+    1.814
+   ],
+   [
+    "kitang",
+    1.826,
+    2.351
+   ],
+   [
+    "maging",
+    2.364,
+    2.814
+   ],
+   [
+    "girlfriend",
+    2.826,
+    3.464
+   ]
+  ]
+ },
+ "s6b_c": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Gusto kita… Pwede ba kitang maging girlfriend?",
+  "dur": 3.12,
+  "words": [
+   [
+    "Gusto",
+    0.023,
+    0.167
+   ],
+   [
+    "kita",
+    0.245,
+    0.57
+   ],
+   [
+    "Pwede",
+    1.692,
+    1.783
+   ],
+   [
+    "ba",
+    1.887,
+    1.991
+   ],
+   [
+    "kitang",
+    1.991,
+    2.187
+   ],
+   [
+    "maging",
+    2.187,
+    2.512
+   ],
+   [
+    "girlfriend",
+    2.512,
+    3.046
+   ]
+  ]
+ },
+ "s7a": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Tahimik siya sandali… tapos bigla siyang ngumiti, at sumagot ng…",
+  "dur": 3.122,
+  "words": [
+   [
+    "Tahimik",
+    0.022,
+    0.258
+   ],
+   [
+    "siya",
+    0.329,
+    0.471
+   ],
+   [
+    "sandali",
+    0.471,
+    0.871
+   ],
+   [
+    "tapos",
+    0.93,
+    1.225
+   ],
+   [
+    "bigla",
+    1.249,
+    1.508
+   ],
+   [
+    "siyang",
+    1.508,
+    1.673
+   ],
+   [
+    "ngumiti",
+    1.673,
+    2.051
+   ],
+   [
+    "at",
+    2.263,
+    2.357
+   ],
+   [
+    "sumagot",
+    2.369,
+    2.746
+   ],
+   [
+    "ng",
+    2.782,
+    2.971
+   ]
+  ]
+ },
+ "s8": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Hindi ako makapaniwala! Sa wakas, may nagmamahal na rin sa isang Roblox noob!",
+  "dur": 4.388,
+  "words": [
+   [
+    "Hindi",
+    0,
+    0.089
+   ],
+   [
+    "ako",
+    0.176,
+    0.33
+   ],
+   [
+    "makapaniwala",
+    0.33,
+    1.021
+   ],
+   [
+    "Sa",
+    1.881,
+    1.903
+   ],
+   [
+    "wakas",
+    1.968,
+    2.407
+   ],
+   [
+    "may",
+    2.473,
+    2.55
+   ],
+   [
+    "nagmamahal",
+    2.55,
+    2.999
+   ],
+   [
+    "na",
+    2.999,
+    3.087
+   ],
+   [
+    "rin",
+    3.087,
+    3.24
+   ],
+   [
+    "sa",
+    3.24,
+    3.35
+   ],
+   [
+    "isang",
+    3.35,
+    3.58
+   ],
+   [
+    "Roblox",
+    3.58,
+    3.964
+   ],
+   [
+    "noob",
+    3.997,
+    4.304
+   ]
+  ]
+ },
+ "s9a": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Pero may isang problema… siya pala ang mayaman, at ako…",
+  "dur": 2.527,
+  "words": [
+   [
+    "Pero",
+    0.021,
+    0.089
+   ],
+   [
+    "may",
+    0.158,
+    0.271
+   ],
+   [
+    "isang",
+    0.282,
+    0.532
+   ],
+   [
+    "problema",
+    0.544,
+    0.907
+   ],
+   [
+    "siya",
+    0.907,
+    1.067
+   ],
+   [
+    "pala",
+    1.101,
+    1.317
+   ],
+   [
+    "ang",
+    1.317,
+    1.385
+   ],
+   [
+    "mayaman",
+    1.385,
+    1.907
+   ],
+   [
+    "at",
+    1.964,
+    2.055
+   ],
+   [
+    "ako",
+    2.101,
+    2.396
+   ]
+  ]
+ },
+ "s9b": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Walang Robux!",
+  "dur": 0.774,
+  "words": [
+   [
+    "Walang",
+    0.037,
+    0.119
+   ],
+   [
+    "Robux",
+    0.202,
+    0.709
+   ]
+  ]
+ },
+ "s9c": {
+  "voice": "fil-PH-AngeloNeural",
+  "text": "Ha ha ha ha ha!",
+  "dur": 0.719,
+  "words": [
+   [
+    "Ha",
+    0,
+    0.025
+   ],
+   [
+    "ha",
+    0.067,
+    0.202
+   ],
+   [
+    "ha",
+    0.202,
+    0.317
+   ],
+   [
+    "ha",
+    0.317,
+    0.431
+   ],
+   [
+    "ha",
+    0.431,
+    0.64
+   ]
+  ]
+ },
+ "giggle": {
+  "voice": "fil-PH-BlessicaNeural",
+  "text": "Hi hi hi!",
+  "dur": 0.656,
+  "words": [
+   [
+    "Hi",
+    0.007,
+    0.037
+   ],
+   [
+    "hi",
+    0.117,
+    0.247
+   ],
+   [
+    "hi",
+    0.258,
+    0.487
+   ]
+  ]
+ }
+}
