@@ -1,0 +1,20 @@
+# id: (speaker, subtitle text, phonemes)
+L={
+'n1':('N','AKALA KO… HINDI AKO MAGIGING SPECIAL SA KANYA!',', akˈala ko, hindˈi akˈo magˈiging ˈispeʃal sa kaɲˈa!'),
+'n2a':('N','Isang ordinaryong araw, may nakita akong babae sa Roblox.',', isˈaŋ oɾdinˈaɾjoŋ ˈaɾaw, maj nakˈita akˈoŋ babˈaːe sa ɾˈobloks.'),
+'n2b':('N','At grabe… parang bumagal ang mundo ko!',', at gɾˈaːbe! pˈaːɾaŋ bumˈaːɡal ʔaŋ mˈundoː ko!'),
+'n3a':('N','Simula noon, araw-araw ko siyang hinahanap.',', simulˈaː noˈon, aɾawˈaɾaw ko siˈaŋ hinˌahˈanap.'),
+'n3b':('N','Kahit minsan, hindi niya man lang ako napapansin.','kˈahit minsˈan, hindˈi ɲa man laŋ akˈo napapansˈin.'),
+'n4':('N','Hanggang isang araw… bigla siyang ngumiti sa akin.','haŋgˈaŋ isˈaŋ ˈaɾaw… biglˈa ʃaŋ ŋumitˈi sa ˈakin.'),
+'b4':('B','BROOO! Parang nanalo ako sa lottery!','bɾˈoːː! pˈaɾaŋ nanˈalo akˈo sa lˈoteɾi!'),
+'n5a':('N','Doon ko na-realize… mahal ko na pala siya.','doˈon ko na ɹˈiəlˌIz, mahˈal ko na palˈa siˈa.'),
+'n5b':('N','Kaya nag-ipon ako ng lakas ng loob para umamin.','kajˈa naɡˈipon akˈo naŋ lakˈas naŋ loˈob pˈaɾa umamˈin.'),
+'n6':('N','Inabot ko ang isang pulang rosas at sinabi ko…',', ʔinˈabot ko ʔaŋ ʔisˈaŋ pulˈaŋ ɾˈoːsas, at sinˈaːbi ko…'),
+'b6':('B','“Gusto kita. Pwede ba kitang maging girlfriend?”','gustˈo kitˈa. pwˈede ba kitˈaŋ magˈiŋ gˈɜɹlfɹɛnd?'),
+'n7':('N','Tahimik siya sandali… tapos bigla siyang ngumiti at sumagot ng…','tahˈimik siˈa sandalˈi, tapˈos biɡlˈa siˈaŋ ŋumitˈi at sumaɡˈot naŋ…'),
+'g7':('G','OO!','ˈoʔo!'),
+'b8a':('B','HINDI AKO MAKAPANIWALA!','hindˈi akˈo makapaniwˈala!'),
+'b8b':('B','Sa wakas, may nagmamahal na rin sa isang Roblox noob!','sa wakˈas, maj nagmamahˈal na ɾin sa isˈaŋ ɾˈobloks nˈub!'),
+'n9':('N','Pero may isang problema… siya pala ang mayaman, at ako…','pˈeɾo maj isˈaŋ pɾoblˈema… siˈa palˈa aŋ majˈaman, at akˈo…'),
+'b9':('B','WALANG ROBUX! HAHAHA!','walˈaŋ ɾˈobaks! hahahˈaha!'),
+}
