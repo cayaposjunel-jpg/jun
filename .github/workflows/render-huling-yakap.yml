@@ -1,0 +1,128 @@
+name: Render Ang Huling Yakap ni Nanay (3D)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [huling-yakap-3d, main]
+    paths:
+      - "huling-yakap-3d/**"
+      - ".github/workflows/render-huling-yakap.yml"
+
+concurrency:
+  group: huling-yakap-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: huling-yakap-3d
+
+jobs:
+  voices:
+    name: Voices and soundtrack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v5
+        with:
+          path: ~/models
+          key: kokoro-model-files-v1.0
+      - name: Download the voice model
+        run: |
+          mkdir -p ~/models
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          [ -f ~/models/kokoro.onnx ] || { curl -fL --retry 3 -o ~/models/part "$base/kokoro-v1.0.onnx" && mv ~/models/part ~/models/kokoro.onnx; }
+          [ -f ~/models/voices.bin ] || { curl -fL --retry 3 -o ~/models/part "$base/voices-v1.0.bin" && mv ~/models/part ~/models/voices.bin; }
+      - run: python make_voices.py
+      - run: python audio.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sound
+          path: |
+            huling-yakap-3d/tts
+            huling-yakap-3d/out/mix.wav
+          if-no-files-found: error
+
+  render:
+    name: Render ${{ matrix.scene }}
+    needs: voices
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [s1, s2, s3, s4, s5, s6, end]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install ffmpeg and the software 3D driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libgbm1 fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v7
+        with:
+          name: sound
+          path: huling-yakap-3d
+      - run: python render.py scene ${{ matrix.scene }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: scene-${{ matrix.scene }}
+          path: huling-yakap-3d/out/${{ matrix.scene }}.mp4
+          if-no-files-found: error
+
+  film:
+    name: Join the film and publish
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v7
+        with:
+          name: sound
+          path: huling-yakap-3d
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: scene-*
+          path: huling-yakap-3d/out
+          merge-multiple: true
+      - run: python render.py mux
+      - name: Check the finished film
+        run: |
+          for f in out/*_HD.mp4 out/*_phone.mp4; do
+            ls -l "$f"
+            ffprobe -v error -show_entries format=duration -of csv=p=0 "$f"
+            ffmpeg -v error -xerror -i "$f" -f null -
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: film
+          path: huling-yakap-3d/out/Ang_Huling_Yakap_ni_Nanay_3D_*.mp4
+          if-no-files-found: error
+      - name: Publish a release with the videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "huling-yakap-3d-v${GITHUB_RUN_NUMBER}" out/Ang_Huling_Yakap_ni_Nanay_3D_*.mp4 \
+            --target "$GITHUB_SHA" \
+            --title "Ang Huling Yakap ni Nanay - 3D (render ${GITHUB_RUN_NUMBER})" \
+            --notes "3D block-style version, 1080x1920, 24 fps. HD = full quality. phone = smaller copy under 30 MB."
